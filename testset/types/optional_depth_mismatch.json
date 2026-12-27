@@ -1,0 +1,8 @@
+{
+  "compile": {
+    "status": "failure",
+    "file": "optional_depth_mismatch.avo",
+    "error_code": "E4001"
+  },
+  "tests": []
+}

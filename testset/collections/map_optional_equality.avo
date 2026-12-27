@@ -1,0 +1,15 @@
+test "map equality disregards insertion order" {
+    let first: {str: i64?} = {"left": none, "right": Some(4)}
+    let second: {str: i64?} = {"right": Some(4), "left": none}
+    assert first == second
+    assert second == first
+}
+
+test "a missing key differs from a key with none" {
+    let first: {str: i64?} = {"left": none, "right": Some(4)}
+    let second: {str: i64?} = {"other": none, "right": Some(4)}
+    assert first.len == second.len
+    assert first != second
+    assert first.get("left") == Some(none)
+    assert second.get("left") == none
+}

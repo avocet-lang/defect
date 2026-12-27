@@ -1,0 +1,27 @@
+test "separate pools have separate identities" {
+    let mut first = Pool.new<i64>()
+    let mut second = Pool.new<i64>()
+    let left = first.insert(10)
+    let right = second.insert(20)
+
+    assert left.index == right.index
+    assert left.generation == right.generation
+    assert left != right
+    assert second.get(left) == none
+    assert first.get(right) == none
+}
+
+test "reusing a slot retires the old handle in the changed copy" {
+    let mut pool = Pool.new<i64>()
+    let previous = pool.insert(10)
+    let snapshot = pool
+
+    assert pool.remove(previous) == Some(10)
+    let fresh = pool.insert(20)
+
+    assert fresh.index == previous.index
+    assert fresh.generation == previous.generation + 1
+    assert pool.get(previous) == none
+    assert pool.get(fresh) == Some(20)
+    assert snapshot.get(previous) == Some(10)
+}

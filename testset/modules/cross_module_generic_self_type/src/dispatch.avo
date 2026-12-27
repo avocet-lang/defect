@@ -1,0 +1,8 @@
+pub enum Kind {
+    Empty
+    Weighted(i64)
+}
+
+pub fn accept<T>(value: T) -> Result<T, i64> {
+    return Ok(value)
+}

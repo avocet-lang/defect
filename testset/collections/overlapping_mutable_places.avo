@@ -1,0 +1,12 @@
+struct Reading {
+    low: i64
+}
+
+fn increase_both(first: mut i64, second: mut i64) {
+    first += 1
+    second += 2
+}
+
+fn invalid(readings: mut [Reading], i: i64, j: i64) {
+    increase_both(readings[i].low, readings[j].low)
+}

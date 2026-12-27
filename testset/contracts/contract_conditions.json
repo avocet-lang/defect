@@ -1,0 +1,29 @@
+{
+  "compile": {
+    "status": "success"
+  },
+  "tests": [
+    {
+      "file": "contract_conditions.avo",
+      "name": "a true left operand skips division in a precondition",
+      "status": "success"
+    },
+    {
+      "file": "contract_conditions.avo",
+      "name": "a false left operand reports the contract violation",
+      "status": "failure",
+      "error_code": "E3012"
+    },
+    {
+      "file": "contract_conditions.avo",
+      "name": "small unsigned values meet the precondition",
+      "status": "success"
+    },
+    {
+      "file": "contract_conditions.avo",
+      "name": "u64 maximum is above the precondition limit",
+      "status": "failure",
+      "error_code": "E3012"
+    }
+  ]
+}

@@ -1,0 +1,14 @@
+use counters
+
+pub fn current_total(value: i64) -> i64 {
+    return counters.increment(value)
+}
+
+pub fn previous_total(value: i64) -> i64 {
+    return counters.legacy_increment(value)
+}
+
+test "deprecated and inline functions remain callable across modules" {
+    assert current_total(40) == 41
+    assert previous_total(40) == 41
+}

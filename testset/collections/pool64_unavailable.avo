@@ -1,0 +1,4 @@
+pub fn compact_pool_size() -> i64 {
+    let pool = Pool64.new<i64>()
+    return pool.len()
+}

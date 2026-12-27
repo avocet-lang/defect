@@ -1,0 +1,18 @@
+{
+  "compile": {
+    "status": "success"
+  },
+  "tests": [
+    {
+      "file": "src/main.avo",
+      "name": "imported record accepts a valid initializer",
+      "status": "success"
+    },
+    {
+      "file": "src/main.avo",
+      "name": "imported record rejects an invalid initializer",
+      "status": "failure",
+      "error_code": "E3014"
+    }
+  ]
+}

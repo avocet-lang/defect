@@ -1,0 +1,8 @@
+{
+  "compile": {
+    "status": "failure",
+    "file": "pool64_unavailable.avo",
+    "error_code": "E4002"
+  },
+  "tests": []
+}

@@ -1,5 +1,7 @@
 use cases
+use cli
 use compiler
+use report
 use std.env
 use std.fs
 use std.io
@@ -13,7 +15,24 @@ fn label(status: bool) -> str {
     }
 }
 
-async fn verify_build(session: compiler.Session, case: cases.Case, expected: cases.CompileExpectation, index: i64) -> Result<(), str> {
+struct BuildReview {
+    status: report.BuildStatus
+    messages: [str]
+    error: str
+}
+
+struct TestReview {
+    matched: i64
+    blocks: [report.Block]
+    mismatches: [str]
+}
+
+struct TestDiagnostics {
+    codes: [str]
+    messages: [str]
+}
+
+async fn verify_build(session: compiler.Session, case: cases.Case, expected: cases.CompileExpectation, index: i64) -> Result<BuildReview, str> {
     let artifact = compiler.artifact_path(session, index)
     let mut args = ["build", "--offline", "--emit-obj", "--error-format", "ai-json", "-o", artifact, case.target]
     let mut reply = await compiler.run(session, args)?
@@ -23,22 +42,34 @@ async fn verify_build(session: compiler.Session, case: cases.Case, expected: cas
         reply = await compiler.run(session, args)?
     }
     let errors = compiler.errors(reply).map_err(|e| "{e}\n{compiler.details(reply)}")?
+    let mut messages: [str] = []
+    for error in errors {
+        let files = error.primary_files.join(", ")
+        messages.push("{error.code}: {error.message} ({files})")
+    }
+    let status = if errors.len > 0 {
+        report.BuildStatus.Rejected
+    } else if fs.is_file(artifact) {
+        report.BuildStatus.Succeeded
+    } else {
+        report.BuildStatus.Unavailable
+    }
     if expected.success {
-        if errors.len == 0 and fs.is_file(artifact) {
-            return Ok(())
+        if status == report.BuildStatus.Succeeded {
+            return Ok(BuildReview { status: status, messages: messages, error: "" })
         }
         let observed = if errors.len == 0 {
             "no object file was emitted"
         } else {
-            compiler.details(reply)
+            messages.join("\n")
         }
-        return Err("expected compilation to succeed: {observed}")
+        return Ok(BuildReview { status: status, messages: messages, error: "expected compilation to succeed: {observed}" })
     }
     for diagnostic in errors {
         if diagnostic.code == expected.error_code {
             for file in diagnostic.primary_files {
                 if cases.absolute(session.cwd, file) == expected.file {
-                    return Ok(())
+                    return Ok(BuildReview { status: status, messages: messages, error: "" })
                 }
             }
         }
@@ -48,155 +79,240 @@ async fn verify_build(session: compiler.Session, case: cases.Case, expected: cas
         let files = diagnostic.primary_files.join(", ")
         observed.push("{diagnostic.code} at {files}")
     }
-    let seen = if observed.len == 0 {
+    let seen = if observed.len > 0 {
+        observed.join("; ")
+    } else if status == report.BuildStatus.Succeeded {
         "success"
     } else {
-        observed.join("; ")
+        "no object file was emitted"
     }
-    return Err("expected {expected.error_code} at {expected.file}, got {seen}")
+    return Ok(BuildReview { status: status, messages: messages, error: "expected {expected.error_code} at {expected.file}, got {seen}" })
 }
 
-async fn verify_test_errors(session: compiler.Session, case: cases.Case, failed: [str], expected: {str: str}) -> Result<(), str> {
-    let mut errors_by_test: {str: [str]} = {:}
-    // The compiler's filter is a substring. Account for any longer matching
-    // names first so their diagnostics cannot satisfy a shorter test's expectation.
-    let ordered = failed.sort_by(|a, b| a.len > b.len)
-    for name in ordered {
-        let args = ["test", "--offline", "--filter={name}", "--error-format", "ai-json", case.target]
-        let reply = await compiler.run(session, args)?
-        let diagnostics = compiler.errors(reply).map_err(|e| "{e}\n{compiler.details(reply)}")?
-        let mut codes: [str] = []
-        for diagnostic in diagnostics {
-            codes.push(diagnostic.code)
-        }
-        for longer in errors_by_test.keys() {
-            if longer.contains(name) {
-                let other_codes = errors_by_test.get(longer) ?? []
-                for code in other_codes {
-                    let position = codes.index_of(code) ?? return Err("inconsistent filtered diagnostics for '{name}'")
-                    let _ = codes.remove(position)
-                }
+async fn test_diagnostics(session: compiler.Session, case: cases.Case, name: str, failed: [str], earlier_codes: {str: [str]}, earlier_messages: {str: [str]}) -> Result<TestDiagnostics, str> {
+    let args = ["test", "--offline", "--filter={name}", "--error-format", "ai-json", case.target]
+    let reply = await compiler.run(session, args)?
+    let diagnostics = compiler.errors(reply).map_err(|e| "{e}\n{compiler.details(reply)}")?
+    let mut codes: [str] = []
+    let mut messages: [str] = []
+    for diagnostic in diagnostics {
+        codes.push(diagnostic.code)
+        messages.push("{diagnostic.code}: {diagnostic.message}")
+    }
+    for longer in failed {
+        if longer.len > name.len and longer.contains(name) {
+            let other_codes = earlier_codes.get(longer) ?? return Err("diagnostics for '{longer}' could not be isolated")
+            let other_messages = earlier_messages.get(longer) ?? []
+            for i in 0.. other_codes.len {
+                let message = other_messages.get(i) ?? ""
+                let position = messages.index_of(message) ?? (codes.index_of(other_codes[i]) ?? return Err("inconsistent filtered diagnostics for '{name}'"))
+                let _ = codes.remove(position)
+                let _ = messages.remove(position)
             }
         }
-        let expected_code = expected.get(name) ?? return Err("unexpected failed test '{name}'")
-        if not codes.contains(expected_code) {
-            return Err("test '{name}' expected {expected_code}, got [{codes.join(", ")}]")
-        }
-        errors_by_test[name] = codes
     }
-    return Ok(())
+    return Ok(TestDiagnostics { codes: codes, messages: messages })
 }
 
-async fn verify_tests(session: compiler.Session, case: cases.Case, tests: [cases.TestExpectation]) -> Result<(), str> {
+fn emit_log(text: str, color: bool) {
+    if text != "" {
+        let output = report.log_text(text, color)
+        if output.ends_with("\n") {
+            print(output)
+        } else {
+            println(output)
+        }
+    }
+}
+
+async fn verify_tests(session: compiler.Session, case: cases.Case, tests: [cases.TestExpectation], options: cli.Options) -> Result<TestReview, str> {
     let reply = await compiler.run(session, ["test", "--offline", case.target])?
-    let actual = compiler.test_outcomes(reply).map_err(|e| "{e}\n{compiler.details(reply)}")?
-    let mut seen: {str: bool} = {:}
-    let mut expected_errors: {str: str} = {:}
+    let mut expected_names: [str] = []
+    for expected in tests {
+        expected_names.push(expected.name)
+    }
+    let run = compiler.test_outcomes(reply, expected_names).map_err(|e| if reply.stderr == "" {
+        e
+    } else {
+        "{e}\n{reply.stderr.trim_end()}"
+    })?
+    if cli.show_progress(options) {
+        emit_log(run.logs, options.color)
+        emit_log(reply.stderr, options.color)
+    }
+    let actual = run.outcomes
+    let names = actual.keys().sorted()
     let mut failed: [str] = []
+    for name in names {
+        if actual.get(name) == Some(false) {
+            failed.push(name)
+        }
+    }
+    // A substring filter can include other failed tests, even unexpected ones.
+    // Resolve longer names first, retaining their codes even if they mismatched.
+    let mut errors_by_test: {str: [str]} = {:}
+    let mut messages_by_test: {str: [str]} = {:}
+    let mut diagnostic_failures: {str: str} = {:}
+    for name in failed.sort_by(|a, b| a.len > b.len) {
+        match await test_diagnostics(session, case, name, failed, errors_by_test, messages_by_test) {
+            Ok(diagnosed) => {
+                errors_by_test[name] = diagnosed.codes
+                messages_by_test[name] = diagnosed.messages
+            }
+            Err(error) => {
+                diagnostic_failures[name] = error
+                messages_by_test[name] = ["could not collect test diagnostics: {error}"]
+            }
+        }
+    }
+    let mut seen: {str: bool} = {:}
     let mut mismatches: [str] = []
+    let mut blocks: [report.Block] = []
+    let mut matched = 0
+    let base = (path.parent(case.expectation) ?? ".") + "/"
     for expected in tests {
         let name = cases.test_label(case, expected, actual)?
         if seen.contains(name) {
             return Err("test label '{name}' refers to more than one expected block")
         }
         seen[name] = true
-        match actual.get(name) {
-            Some(passed) => {
-                if passed != expected.success {
-                    mismatches.push("test '{name}' expected {label(expected.success)}, got {label(passed)}")
-                } else if not passed {
-                    expected_errors[name] = expected.error_code
-                    failed.push(name)
-                }
-            }
-            none => {
-                mismatches.push("missing result for test '{name}'")
+        let codes = errors_by_test.get(name) ?? []
+        let messages = messages_by_test.get(name) ?? []
+        let wanted = label(expected.success)
+        let found = match actual.get(name) {
+            Some(passed) => label(passed)
+            none => "missing"
+        }
+        let error = if found == "missing" {
+            "missing result for test '{name}'"
+        } else if found != wanted {
+            "test '{name}' expected {wanted}, got {found}"
+        } else if expected.success {
+            ""
+        } else if diagnostic_failures.contains(name) {
+            "test '{name}': {diagnostic_failures.get(name) ?? ""}"
+        } else if not codes.contains(expected.error_code) {
+            "test '{name}' expected {expected.error_code}, got [{codes.join(", ")}]"
+        } else {
+            ""
+        }
+        if error == "" {
+            matched += 1
+        } else {
+            mismatches.push(error)
+            for message in messages {
+                mismatches.push(message)
             }
         }
+        let file = if expected.file.starts_with(base) {
+            expected.file.slice(base.len, expected.file.len)
+        } else {
+            expected.file
+        }
+        blocks.push(report.Block { name: expected.name, file: file, expected: wanted, actual: found, expected_error_code: expected.error_code, error_codes: codes, messages: messages, error: error })
     }
-    for name in actual.keys().sorted() {
+    for name in names {
         if not seen.contains(name) {
-            mismatches.push("unexpected test '{name}'")
+            let error = "unexpected test '{name}'"
+            let codes = errors_by_test.get(name) ?? []
+            let messages = messages_by_test.get(name) ?? []
+            mismatches.push(error)
+            for message in messages {
+                mismatches.push(message)
+            }
+            let found = label(actual.get(name) ?? false)
+            blocks.push(report.Block { name: name, file: "", expected: "unlisted", actual: found, expected_error_code: "", error_codes: codes, messages: messages, error: error })
         }
     }
-    if mismatches.len > 0 {
-        return Err(mismatches.join("\n"))
-    }
-    return await verify_test_errors(session, case, failed, expected_errors)
+    return Ok(TestReview { matched: matched, blocks: blocks, mismatches: mismatches })
 }
 
-async fn verify_case(session: compiler.Session, case: cases.Case, index: i64) -> Result<str, str> {
+async fn verify_case(session: compiler.Session, case: cases.Case, index: i64, options: cli.Options) -> Result<report.Outcome, str> {
     let expected = cases.read_expectation(case).map_err(|e| "{case.expectation}: {e}")?
-    await verify_build(session, case, expected.compile, index)?
-    if not expected.compile.success {
-        return Ok("compile failed as expected ({expected.compile.error_code})")
+    let build = await verify_build(session, case, expected.compile, index)?
+    if build.error != "" or not expected.compile.success {
+        let rejection = if build.error == "" {
+            expected.compile.error_code
+        } else {
+            ""
+        }
+        return Ok(report.Outcome { build: build.status, matched_blocks: 0, rejection_code: rejection, compile_messages: build.messages, tests: [], error: build.error })
     }
-    await verify_tests(session, case, expected.tests)?
-    return Ok("compile succeeded, {expected.tests.len} test block(s) matched")
+    match await verify_tests(session, case, expected.tests, options) {
+        Ok(tests) => return Ok(report.Outcome { build: build.status, matched_blocks: tests.matched, rejection_code: "", compile_messages: build.messages, tests: tests.blocks, error: tests.mismatches.join("\n") })
+        Err(error) => return Ok(report.Outcome { build: build.status, matched_blocks: 0, rejection_code: "", compile_messages: build.messages, tests: [], error: error })
+    }
 }
 
-async fn verify_suite(session: compiler.Session, root: str, fixtures: [cases.Case]) -> i64 {
-    let mut passed = 0
-    let prefix = if root.ends_with("/") {
-        root
-    } else {
-        root + "/"
+async fn verify_suite(session: compiler.Session, root: str, fixtures: [cases.Case], options: cli.Options) -> [report.Row] {
+    let mut rows: [report.Row] = []
+    if cli.show_progress(options) {
+        println(report.heading(fixtures.len))
+        println("")
     }
     for index in 0.. fixtures.len {
         let case = fixtures[index]
-        let name = if case.target == root {
-            path.file_name(root) ?? root
-        } else {
-            case.target.slice(prefix.len, case.target.len)
+        if cli.show_progress(options) {
+            println(report.progress(root, case, index + 1, fixtures.len))
         }
-        match await verify_case(session, case, index) {
-            Ok(result) => {
-                println("PASS {name} ({result})")
-                passed += 1
-            }
-            Err(error) => {
-                io.eprintln("FAIL {name}\n{error}")
+        let outcome = match await verify_case(session, case, index, options) {
+            Ok(result) => result
+            Err(error) => report.Outcome { build: report.BuildStatus.Unavailable, matched_blocks: 0, rejection_code: "", compile_messages: [], tests: [], error: error }
+        }
+        if cli.show_progress(options) and options.verbose {
+            for line in report.verbose_lines(outcome, options.color) {
+                println(line)
             }
         }
+        rows.push(report.row(root, case, outcome))
     }
-    let failed = fixtures.len - passed
-    println("{passed} passed, {failed} failed ({fixtures.len} cases)")
-    return if failed == 0 {
-        0
-    } else {
-        1
-    }
+    return rows
 }
 
-async fn run_suite(root_arg: str) -> Result<i64, str> {
+async fn run_suite(options: cli.Options) -> Result<i64, str> {
     let cwd = fs.current_dir()?
-    let root = cases.absolute(cwd, root_arg)
+    let root = cases.absolute(cwd, options.root)
     let fixtures = cases.discover(root)?
     if fixtures.len == 0 {
         return Err("no Avocet cases found under {root}")
     }
     let executable = env.var("AVOCET") ?? "avocet"
     let session = compiler.open(executable, cwd)?
-    let status = await verify_suite(session, root, fixtures)
+    let rows = await verify_suite(session, root, fixtures, options)
     compiler.close(session)?
+    if cli.show_progress(options) {
+        println("")
+    }
+    let (summary, status) = if options.json {
+        report.render_json(rows)
+    } else {
+        report.render(rows, options.quiet, options.color)
+    }
+    println(summary)
     return Ok(status)
 }
 
 pub async fn main() -> i64 {
     let args = env.args()
-    if args.len > 2 {
-        io.eprintln("usage: defect [testset-directory]")
-        return 2
+    let options = match cli.parse(args.slice(1, args.len)) {
+        Ok(parsed) => parsed
+        Err(error) => {
+            io.eprintln("defect: {error}\n{cli.USAGE}")
+            return 2
+        }
     }
-    let root = args.get(1) ?? "testset"
-    if root == "-h" or root == "--help" {
-        println("usage: defect [testset-directory]")
+    if options.help {
+        println(cli.USAGE)
         return 0
     }
-    match await run_suite(root) {
+    match await run_suite(options) {
         Ok(status) => return status
         Err(error) => {
-            io.eprintln("defect: {error}")
+            if options.json {
+                println(report.setup_error_json(error))
+            } else {
+                io.eprintln("defect: {error}")
+            }
             return 2
         }
     }

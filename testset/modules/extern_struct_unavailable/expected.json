@@ -1,0 +1,8 @@
+{
+  "compile": {
+    "status": "failure",
+    "file": "src/handles.avo",
+    "error_code": "E1020"
+  },
+  "tests": []
+}

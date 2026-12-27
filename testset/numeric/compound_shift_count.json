@@ -1,0 +1,24 @@
+{
+  "compile": {
+    "status": "success"
+  },
+  "tests": [
+    {
+      "file": "compound_shift_count.avo",
+      "name": "wider arithmetic counts work for both shift assignments",
+      "status": "success"
+    },
+    {
+      "file": "compound_shift_count.avo",
+      "name": "count equal to the target width traps",
+      "status": "failure",
+      "error_code": "E3024"
+    },
+    {
+      "file": "compound_shift_count.avo",
+      "name": "negative right shift count traps",
+      "status": "failure",
+      "error_code": "E3024"
+    }
+  ]
+}

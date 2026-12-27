@@ -1,0 +1,24 @@
+fn shift_left(value: u8, width: i64) -> u8 {
+    let mut bytes = [value]
+    bytes[0] <<= width + 1
+    return bytes[0]
+}
+
+fn shift_right(value: u8, width: i64) -> u8 {
+    let mut shifted = value
+    shifted >>= width - 1
+    return shifted
+}
+
+test "wider arithmetic counts work for both shift assignments" {
+    assert shift_left(3, 1) == 12
+    assert shift_right(128, 5) == 8
+}
+
+test "count equal to the target width traps" {
+    assert shift_left(1, 7) == 0
+}
+
+test "negative right shift count traps" {
+    assert shift_right(8, 0) == 0
+}

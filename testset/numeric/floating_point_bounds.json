@@ -1,0 +1,29 @@
+{
+  "compile": {
+    "status": "success"
+  },
+  "tests": [
+    {
+      "file": "floating_point_bounds.avo",
+      "name": "min and max preserve the appropriate sign of zero",
+      "status": "success"
+    },
+    {
+      "file": "floating_point_bounds.avo",
+      "name": "clamp preserves NaN after validating its bounds",
+      "status": "success"
+    },
+    {
+      "file": "floating_point_bounds.avo",
+      "name": "clamp with reversed bounds traps",
+      "status": "failure",
+      "error_code": "E3025"
+    },
+    {
+      "file": "floating_point_bounds.avo",
+      "name": "clamp with a NaN bound traps",
+      "status": "failure",
+      "error_code": "E3025"
+    }
+  ]
+}

@@ -1,0 +1,15 @@
+use inventory
+
+fn units(amount: i64) -> i64 {
+    let slot = inventory.Slot { units: amount }
+    return slot.units
+}
+
+test "imported record accepts a valid initializer" {
+    assert units(0) == 0
+    assert units(8) == 8
+}
+
+test "imported record rejects an invalid initializer" {
+    assert units(-1) == -1
+}

@@ -1,0 +1,4 @@
+[package]
+name = "metric-kit"
+edition = "2026"
+exports = ["units"]

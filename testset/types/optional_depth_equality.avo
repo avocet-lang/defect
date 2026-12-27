@@ -1,0 +1,15 @@
+test "equal optional depths compare their active payloads" {
+    let left: Option<Option<i64>> = Some(Some(7))
+    let equal: Option<Option<i64>> = Some(Some(7))
+    let different: Option<Option<i64>> = Some(Some(9))
+    assert left == equal
+    assert left != different
+}
+
+test "outer absence differs from a present absent payload" {
+    let absent: Option<Option<i64>> = none
+    let present: Option<Option<i64>> = Some(none)
+    assert none == absent
+    assert present != none
+    assert present != absent
+}

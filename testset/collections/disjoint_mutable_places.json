@@ -1,0 +1,12 @@
+{
+  "compile": {
+    "status": "success"
+  },
+  "tests": [
+    {
+      "file": "disjoint_mutable_places.avo",
+      "name": "distinct fields can be passed with equal dynamic indices",
+      "status": "success"
+    }
+  ]
+}

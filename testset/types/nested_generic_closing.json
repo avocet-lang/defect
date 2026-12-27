@@ -1,0 +1,12 @@
+{
+  "compile": {
+    "status": "success"
+  },
+  "tests": [
+    {
+      "file": "nested_generic_closing.avo",
+      "name": "nested generic closers and right shift coexist",
+      "status": "success"
+    }
+  ]
+}

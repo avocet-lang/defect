@@ -1,0 +1,17 @@
+{
+  "compile": {
+    "status": "success"
+  },
+  "tests": [
+    {
+      "file": "optional_depth_equality.avo",
+      "name": "equal optional depths compare their active payloads",
+      "status": "success"
+    },
+    {
+      "file": "optional_depth_equality.avo",
+      "name": "outer absence differs from a present absent payload",
+      "status": "success"
+    }
+  ]
+}

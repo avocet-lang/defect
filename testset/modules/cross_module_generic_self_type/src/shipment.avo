@@ -1,0 +1,12 @@
+use dispatch
+
+pub struct Parcel {
+    pub kind: dispatch.Kind
+}
+
+pub fn weight(parcel: Parcel) -> i64 {
+    return match parcel.kind {
+        dispatch.Kind.Empty => 0
+        dispatch.Kind.Weighted(amount) => amount
+    }
+}

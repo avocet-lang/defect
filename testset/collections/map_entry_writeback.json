@@ -1,0 +1,18 @@
+{
+  "compile": {
+    "status": "success"
+  },
+  "tests": [
+    {
+      "file": "map_entry_writeback.avo",
+      "name": "compound update preserves the other field changed by the right side",
+      "status": "success"
+    },
+    {
+      "file": "map_entry_writeback.avo",
+      "name": "removing the key during the update traps at writeback",
+      "status": "failure",
+      "error_code": "E3099"
+    }
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "compile": {
+    "status": "success"
+  },
+  "tests": [
+    {
+      "file": "const_list_index.avo",
+      "name": "constant index supports reading and writing a shared list",
+      "status": "success"
+    }
+  ]
+}

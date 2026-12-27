@@ -1,0 +1,12 @@
+{
+  "compile": {
+    "status": "success"
+  },
+  "tests": [
+    {
+      "file": "src/main.avo",
+      "name": "the exported module resolves from a local dependency offline",
+      "status": "success"
+    }
+  ]
+}

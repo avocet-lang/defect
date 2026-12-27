@@ -1,0 +1,12 @@
+struct Layer<T> {
+    value: T
+}
+
+fn unpack(input: Layer<Layer<Layer<i64>>>) -> i64 {
+    return input.value.value.value
+}
+
+test "nested generic closers and right shift coexist" {
+    let input: Layer<Layer<Layer<i64>>> = Layer { value: Layer { value: Layer { value: 80 } } }
+    assert unpack(input) >> 2 == 20
+}

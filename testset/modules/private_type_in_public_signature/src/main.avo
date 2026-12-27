@@ -1,0 +1,5 @@
+use storage
+
+pub fn main() {
+    println(storage.version())
+}

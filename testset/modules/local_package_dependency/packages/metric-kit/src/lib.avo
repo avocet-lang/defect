@@ -1,0 +1,3 @@
+pub fn meters_per_kilometer() -> i64 {
+    return 1000
+}

@@ -1,0 +1,17 @@
+{
+  "compile": {
+    "status": "success"
+  },
+  "tests": [
+    {
+      "file": "map_optional_equality.avo",
+      "name": "map equality disregards insertion order",
+      "status": "success"
+    },
+    {
+      "file": "map_optional_equality.avo",
+      "name": "a missing key differs from a key with none",
+      "status": "success"
+    }
+  ]
+}

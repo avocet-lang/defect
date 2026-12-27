@@ -1,0 +1,11 @@
+const MIDDLE: i64 = 1
+
+test "constant index supports reading and writing a shared list" {
+    let mut values = [12, 24, 36]
+    let snapshot = values
+
+    values[MIDDLE] = values[MIDDLE] + 5
+
+    assert values == [12, 29, 36]
+    assert snapshot[MIDDLE] == 24
+}

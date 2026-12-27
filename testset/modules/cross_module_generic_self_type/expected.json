@@ -1,0 +1,12 @@
+{
+  "compile": {
+    "status": "success"
+  },
+  "tests": [
+    {
+      "file": "src/main.avo",
+      "name": "specialization resolves its own enum through two external records",
+      "status": "success"
+    }
+  ]
+}

@@ -1,0 +1,315 @@
+use cases
+use std.json
+use std.path
+
+pub enum BuildStatus {
+    Succeeded
+    Rejected
+    Unavailable
+}
+
+pub struct Outcome {
+    pub build: BuildStatus
+    pub matched_blocks: i64
+    pub rejection_code: str
+    pub compile_messages: [str]
+    pub tests: [Block]
+    pub error: str
+}
+
+pub struct Block {
+    pub name: str
+    pub file: str
+    pub expected: str
+    pub actual: str
+    pub expected_error_code: str
+    pub error_codes: [str]
+    pub messages: [str]
+    pub error: str
+}
+
+pub struct Row {
+    path: str
+    group: str
+    name: str
+    outcome: Outcome
+}
+
+fn relative_path(root: str, fixture: cases.Case) -> str {
+    let prefix = if root.ends_with("/") {
+        root
+    } else {
+        root + "/"
+    }
+    return if fixture.target == root {
+        path.file_name(root) ?? root
+    } else {
+        fixture.target.slice(prefix.len, fixture.target.len)
+    }
+}
+
+pub fn row(root: str, fixture: cases.Case, outcome: Outcome) -> Row {
+    let relative = relative_path(root, fixture)
+    let parent = path.parent(relative) ?? "."
+    let group = if parent == "" {
+        "."
+    } else {
+        parent
+    }
+    let name = if fixture.project {
+        path.file_name(relative) ?? relative
+    } else {
+        path.stem(relative) ?? relative
+    }
+    return Row { path: relative, group: group, name: name, outcome: outcome }
+}
+
+struct Summary {
+    total: i64
+    passed: i64
+    failed: i64
+    compile_pass: i64
+    compile_fail: i64
+    matched_blocks: i64
+}
+
+fn summarize(rows: [Row]) -> Summary {
+    let mut summary = Summary { total: rows.len, passed: 0, failed: 0, compile_pass: 0, compile_fail: 0, matched_blocks: 0 }
+    for item in rows {
+        let outcome = item.outcome
+        match outcome.build {
+            BuildStatus.Succeeded => {
+                summary.compile_pass += 1
+            }
+            BuildStatus.Rejected => {
+                summary.compile_fail += 1
+            }
+            BuildStatus.Unavailable => {}
+        }
+        summary.matched_blocks += outcome.matched_blocks
+        if outcome.error == "" {
+            summary.passed += 1
+        } else {
+            summary.failed += 1
+        }
+    }
+    return summary
+}
+
+fn order(rows: [Row]) -> [Row] {
+    return rows.sort_by(|a, b| a.group < b.group or a.group == b.group and a.name < b.name)
+}
+
+pub fn status_label(passed: bool, color: bool) -> str {
+    let word = if passed {
+        "PASS"
+    } else {
+        "FAIL"
+    }
+    if color {
+        let code = if passed {
+            "32"
+        } else {
+            "31"
+        }
+        return "\u{1B}[{code}m{word}\u{1B}[0m"
+    }
+    return word
+}
+
+fn group_label(group: str, color: bool) -> str {
+    return if color {
+        "\u{1B}[1m{group}/\u{1B}[0m"
+    } else {
+        "{group}/"
+    }
+}
+
+pub fn log_text(value: str, color: bool) -> str {
+    if color or not value.contains("\u{1B}[") {
+        return value
+    }
+    let chars = value.chars()
+    let mut plain: [str] = []
+    let mut i = 0
+    while i < chars.len {
+        let mut end = i
+        if chars[i] == "\u{1B}" and chars.get(i + 1) == Some("[") {
+            end = i + 2
+            while end < chars.len and "0123456789;:".contains(chars[end]) {
+                end += 1
+            }
+        }
+        if end != i and chars.get(end) == Some("m") {
+            i = end + 1
+        } else {
+            plain.push(chars[i])
+            i += 1
+        }
+    }
+    return plain.join("")
+}
+
+pub fn heading(total: i64) -> str {
+    let cases_word = if total == 1 {
+        "case"
+    } else {
+        "cases"
+    }
+    return "Running {total} test {cases_word}"
+}
+
+pub fn progress(root: str, fixture: cases.Case, index: i64, total: i64) -> str {
+    return "[{index}/{total}] {relative_path(root, fixture)}"
+}
+
+pub fn verbose_lines(outcome: Outcome, color: bool) -> [str] {
+    let mut lines: [str] = []
+    for message in outcome.compile_messages {
+        lines.push("  {log_text(message, color)}")
+    }
+    for block in outcome.tests {
+        let name = if block.file == "" {
+            block.name
+        } else {
+            "{block.file} :: {block.name}"
+        }
+        lines.push("  {status_label(block.error == "", color)}   {name} ({block.actual})")
+        if block.error != "" {
+            lines.push("         {log_text(block.error, color)}")
+        }
+        for message in block.messages {
+            lines.push("         {log_text(message, color)}")
+        }
+    }
+    return lines
+}
+
+pub fn render(rows: [Row], quiet: bool, color: bool) -> (str, i64) {
+    let ordered = order(rows)
+    let summary = summarize(rows)
+    let mut width = 0
+    for item in ordered {
+        let length = item.name.chars().len
+        if length > width {
+            width = length
+        }
+    }
+
+    let mut lines: [str] = []
+    let mut last_group = ""
+    for item in ordered {
+        let outcome = item.outcome
+        let passed = outcome.error == ""
+        if not quiet or not passed {
+            if item.group != last_group {
+                lines.push(group_label(item.group, color))
+                last_group = item.group
+            }
+            let status = status_label(passed, color)
+            if passed {
+                let blocks = outcome.matched_blocks
+                let block_word = if blocks == 1 {
+                    "block"
+                } else {
+                    "blocks"
+                }
+                let detail = if outcome.rejection_code == "" {
+                    "{blocks} {block_word}"
+                } else {
+                    "reject {outcome.rejection_code}"
+                }
+                lines.push("{status}   {item.name.pad_right(width + 4, " ")}{detail}")
+            } else {
+                lines.push("{status}   {item.name}")
+                for line in log_text(outcome.error, color).lines() {
+                    lines.push("       {line}")
+                }
+            }
+        }
+    }
+
+    if lines.len != 0 {
+        lines.push("")
+    }
+    let status = status_label(summary.failed == 0, color)
+    lines.push("{status} {summary.passed} passed, {summary.failed} failed")
+    lines.push("{summary.compile_pass} compile-pass · {summary.compile_fail} compile-fail · {summary.matched_blocks} matched blocks")
+    let exit_code = if summary.failed == 0 {
+        0
+    } else {
+        1
+    }
+    return (lines.join("\n"), exit_code)
+}
+
+fn optional_json(value: str) -> str {
+    return if value == "" {
+        "null"
+    } else {
+        json.encode(value)
+    }
+}
+
+fn json_status(error: str) -> str {
+    return if error == "" {
+        "pass"
+    } else {
+        "fail"
+    }
+}
+
+fn json_block(block: Block) -> str {
+    let fields = ["\"name\":{json.encode(block.name)}", "\"file\":{optional_json(block.file)}", "\"status\":{json.encode(json_status(block.error))}", "\"expected\":{json.encode(block.expected)}", "\"actual\":{json.encode(block.actual)}", "\"expected_error_code\":{optional_json(block.expected_error_code)}", "\"error_codes\":{json.encode(block.error_codes)}", "\"messages\":{json.encode(block.messages)}", "\"error\":{optional_json(block.error)}"]
+    return "{{{fields.join(",")}}}"
+}
+
+pub fn render_json(rows: [Row]) -> (str, i64) {
+    let summary = summarize(rows)
+    let mut entries: [str] = []
+    for item in order(rows) {
+        let outcome = item.outcome
+        let build = match outcome.build {
+            BuildStatus.Succeeded => "success"
+            BuildStatus.Rejected => "failure"
+            BuildStatus.Unavailable => "unavailable"
+        }
+        let mut tests: [str] = []
+        for block in outcome.tests {
+            tests.push(json_block(block))
+        }
+        let fields = ["\"path\":{json.encode(item.path)}", "\"status\":{json.encode(json_status(outcome.error))}", "\"compile\":{json.encode(build)}", "\"rejection_code\":{optional_json(outcome.rejection_code)}", "\"compile_messages\":{json.encode(outcome.compile_messages)}", "\"matched_blocks\":{outcome.matched_blocks}", "\"tests\":[{tests.join(",")}]", "\"error\":{optional_json(outcome.error)}"]
+        entries.push("{{{fields.join(",")}}}")
+    }
+    let status = if summary.failed == 0 {
+        "pass"
+    } else {
+        "fail"
+    }
+    let exit_code = if summary.failed == 0 {
+        0
+    } else {
+        1
+    }
+    let result = "{{\"schema_version\":\"1.0\",\"status\":{json.encode(status)},\"summary\":{json.encode(summary)},\"cases\":[{entries.join(",")}]}}"
+    return (result, exit_code)
+}
+
+pub fn setup_error_json(error: str) -> str {
+    return "{{\"schema_version\":\"1.0\",\"status\":\"error\",\"error\":{json.encode(error)},\"summary\":{json.encode(summarize([]))},\"cases\":[]}}"
+}
+
+test "report groups case rows and counts results independently" {
+    let rows = [Row { path: "numeric/beta.avo", group: "numeric", name: "beta", outcome: Outcome { build: BuildStatus.Rejected, matched_blocks: 0, rejection_code: "E4001", compile_messages: [], tests: [], error: "" } }, Row { path: "numeric/alpha.avo", group: "numeric", name: "alpha", outcome: Outcome { build: BuildStatus.Succeeded, matched_blocks: 1, rejection_code: "", compile_messages: [], tests: [], error: "" } }, Row { path: "collections/sample.avo", group: "collections", name: "sample", outcome: Outcome { build: BuildStatus.Succeeded, matched_blocks: 2, rejection_code: "", compile_messages: [], tests: [], error: "first mismatch\nsecond mismatch" } }]
+    let (output, status) = render(rows, false, false)
+    let expected = ["collections/", "FAIL   sample", "       first mismatch", "       second mismatch", "numeric/", "PASS   alpha     1 block", "PASS   beta      reject E4001", "", "FAIL 2 passed, 1 failed", "2 compile-pass · 1 compile-fail · 3 matched blocks"]
+    assert output == expected.join("\n")
+    assert status == 1
+    let (colored, _) = render(rows, false, true)
+    assert colored.starts_with("\u{1B}[1mcollections/\u{1B}[0m\n")
+    assert colored.contains("\n\u{1B}[1mnumeric/\u{1B}[0m\n")
+    let (quiet, quiet_status) = render(rows, true, false)
+    assert not quiet.contains("numeric/")
+    assert quiet.ends_with("2 compile-pass · 1 compile-fail · 3 matched blocks")
+    assert quiet_status == status
+}

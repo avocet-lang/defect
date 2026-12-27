@@ -1,0 +1,12 @@
+{
+  "compile": {
+    "status": "success"
+  },
+  "tests": [
+    {
+      "file": "src/main.avo",
+      "name": "deprecated and inline functions remain callable across modules",
+      "status": "success"
+    }
+  ]
+}

@@ -1,0 +1,16 @@
+enum FoldStep<T> {
+    Next(T)
+    Stop(T)
+}
+
+fn add_until_zero(total: i64, value: i64) -> FoldStep<i64> {
+    return if value == 0 {
+        FoldStep.Stop(total)
+    } else {
+        FoldStep.Next(total + value)
+    }
+}
+
+pub fn sum_until_zero(values: [i64]) -> i64 {
+    return values.fold_while(0, add_until_zero)
+}

@@ -1,0 +1,17 @@
+{
+  "compile": {
+    "status": "success"
+  },
+  "tests": [
+    {
+      "file": "iteration_snapshot.avo",
+      "name": "map traversal retains its initial entries while the source changes",
+      "status": "success"
+    },
+    {
+      "file": "iteration_snapshot.avo",
+      "name": "a descending range excludes its end",
+      "status": "success"
+    }
+  ]
+}

@@ -1,0 +1,18 @@
+{
+  "compile": {
+    "status": "success"
+  },
+  "tests": [
+    {
+      "file": "narrow_tuple_assignment.avo",
+      "name": "narrow tuple arithmetic keeps its result type and neighbor",
+      "status": "success"
+    },
+    {
+      "file": "narrow_tuple_assignment.avo",
+      "name": "narrow tuple arithmetic traps on overflow",
+      "status": "failure",
+      "error_code": "E3021"
+    }
+  ]
+}

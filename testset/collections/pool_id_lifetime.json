@@ -1,0 +1,17 @@
+{
+  "compile": {
+    "status": "success"
+  },
+  "tests": [
+    {
+      "file": "pool_id_lifetime.avo",
+      "name": "separate pools have separate identities",
+      "status": "success"
+    },
+    {
+      "file": "pool_id_lifetime.avo",
+      "name": "reusing a slot retires the old handle in the changed copy",
+      "status": "success"
+    }
+  ]
+}

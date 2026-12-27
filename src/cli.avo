@@ -1,0 +1,73 @@
+pub const USAGE: str = "usage: defect [--verbose | --quiet] [--format text|json] [--color on|off] [testset-directory]"
+
+pub struct Options {
+    pub root: str
+    pub verbose: bool
+    pub quiet: bool
+    pub json: bool
+    pub color: bool
+    pub help: bool
+}
+
+pub fn parse(args: [str]) -> Result<Options, str> {
+    let mut options = Options { root: "testset", verbose: false, quiet: false, json: false, color: true, help: false }
+    let mut positional = false
+    let mut saw_root = false
+    let mut i = 0
+    while i < args.len {
+        let arg = args[i]
+        if positional or not arg.starts_with("-") {
+            if saw_root {
+                return Err("unexpected argument '{arg}'")
+            }
+            options.root = arg
+            saw_root = true
+        } else {
+            match arg {
+                "--" => {
+                    positional = true
+                }
+                "-h" => {
+                    options.help = true
+                }
+                "--help" => {
+                    options.help = true
+                }
+                "--verbose" => {
+                    options.verbose = true
+                }
+                "--quiet" => {
+                    options.quiet = true
+                }
+                "--format" => {
+                    i += 1
+                    let value = args.get(i) ?? return Err("--format requires text or json")
+                    if value != "text" and value != "json" {
+                        return Err("invalid output format '{value}'; expected text or json")
+                    }
+                    options.json = value == "json"
+                }
+                "--color" => {
+                    i += 1
+                    let value = args.get(i) ?? return Err("--color requires on or off")
+                    if value != "on" and value != "off" {
+                        return Err("invalid color setting '{value}'; expected on or off")
+                    }
+                    options.color = value == "on"
+                }
+                _ => {
+                    return Err("unknown option '{arg}'")
+                }
+            }
+        }
+        i += 1
+    }
+    if options.quiet and options.verbose {
+        return Err("--quiet and --verbose cannot be used together")
+    }
+    return Ok(options)
+}
+
+pub fn show_progress(options: Options) -> bool {
+    return not options.json and not options.quiet
+}

@@ -1,0 +1,34 @@
+fn allow_zero(value: i64) -> i64
+    requires value == 0 or 12 / value > 0
+{
+    return value
+}
+
+fn require_positive_quotient(value: i64) -> i64
+    requires value != 0 and 12 / value > 0
+{
+    return value
+}
+
+fn small(value: u64) -> u64
+    requires value < 5
+{
+    return value
+}
+
+test "a true left operand skips division in a precondition" {
+    assert allow_zero(0) == 0
+}
+
+test "a false left operand reports the contract violation" {
+    assert require_positive_quotient(0) == 0
+}
+
+test "small unsigned values meet the precondition" {
+    assert small(4) == 4
+}
+
+test "u64 maximum is above the precondition limit" {
+    let maximum: u64 = 18446744073709551615
+    assert small(maximum) == maximum
+}

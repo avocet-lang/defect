@@ -1,0 +1,6 @@
+[package]
+name = "local-package-dependency"
+edition = "2026"
+
+[dependencies]
+metric-kit = { path = "packages/metric-kit" }

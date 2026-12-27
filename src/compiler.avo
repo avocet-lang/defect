@@ -18,7 +18,13 @@ pub struct Reply {
 
 pub struct Diagnostic {
     pub code: str
+    pub message: str
     pub primary_files: [str]
+}
+
+pub struct TestRun {
+    pub outcomes: {str: bool}
+    pub logs: str
 }
 
 pub fn open(compiler: str, cwd: str) -> Result<Session, str> {
@@ -112,7 +118,7 @@ pub fn errors(reply: Reply) -> Result<[Diagnostic], str> {
                     primary.push(json.text_field(span, "file")?)
                 }
             }
-            errors.push(Diagnostic { code: json.text_field(diagnostic, "code")?, primary_files: primary })
+            errors.push(Diagnostic { code: json.text_field(diagnostic, "code")?, message: json.text_field(diagnostic, "message")?, primary_files: primary })
         }
     }
     let consistent = reply.exit_code == 0 and status == "ok" and errors.len == 0 or reply.exit_code == 1 and status == "error" and errors.len > 0
@@ -131,7 +137,37 @@ fn test_count(summary: str, separator: str) -> Result<i64, str> {
     return Ok(value)
 }
 
-pub fn test_outcomes(reply: Reply) -> Result<{str: bool}, str> {
+fn leading_logs(lines: [str], first_row: i64, partial: str) -> str {
+    let complete = lines.slice(0, first_row).join("\n")
+    if partial == "" {
+        return complete
+    }
+    return if first_row == 0 {
+        partial
+    } else {
+        complete + "\n" + partial
+    }
+}
+
+fn first_test_start(line: str, name_end: i64, prefix: str, expected_names: [str]) -> i64 {
+    let candidates = line.slice(0, name_end).split(prefix)
+    let mut offset = 0
+    let mut first = -1
+    for i in 0.. candidates.len - 1 {
+        offset += candidates[i].len
+        if first == -1 {
+            first = offset
+        }
+        let name = line.slice(offset + prefix.len, name_end)
+        if expected_names.any(|expected| name == expected or name.ends_with("::{expected}") and not name.slice(0, name.len - expected.len - 2).contains(prefix)) {
+            return offset
+        }
+        offset += prefix.len
+    }
+    return first
+}
+
+pub fn test_outcomes(reply: Reply, expected_names: [str]) -> Result<TestRun, str> {
     let lines = reply.stdout.trim_end().lines()
     let summary = lines.get(lines.len - 1) ?? ""
     let ok = "test result: ok. "
@@ -160,31 +196,47 @@ pub fn test_outcomes(reply: Reply) -> Result<{str: bool}, str> {
     // Test code can print to stdout before the report. Only take the final
     // outcome rows counted by Avocet's summary.
     let mut outcomes: {str: bool} = {:}
+    let mut first_row = lines.len - 1
+    let mut partial_log = ""
     let mut passed = 0
     let mut unsuccessful = 0
     let row_prefix = "test \""
     let separator = "\" ... "
+    let count = passed_count + failed_count
     for index in lines.len - 2.. -1 by -1 {
-        if outcomes.len == passed_count + failed_count {
-            return Ok(outcomes)
+        if outcomes.len == count {
+            return Ok(TestRun { outcomes: outcomes, logs: leading_logs(lines, first_row, partial_log) })
         }
         let line = lines[index]
-        if line.starts_with(row_prefix) and line.ends_with(" ms)") {
+        if line.ends_with(" ms)") and line.contains(separator) {
             let suffix = line.split(separator).last() ?? ""
             let success = suffix.starts_with("ok (")
             if success or suffix.starts_with("FAILED (") {
-                let name = line.slice(row_prefix.len, line.len - suffix.len - separator.len)
-                if outcomes.contains(name) {
-                    return Err("duplicate test result '{name}'")
-                }
-                outcomes[name] = success
-                if success {
-                    passed += 1
+                let name_end = line.len - suffix.len - separator.len
+                // A print without a newline can end on the first outcome row.
+                let offset = if outcomes.len == count - 1 {
+                    first_test_start(line, name_end, row_prefix, expected_names)
+                } else if line.starts_with(row_prefix) {
+                    0
                 } else {
-                    unsuccessful += 1
+                    -1
                 }
-                if passed > passed_count or unsuccessful > failed_count {
-                    return Err("test outcome counts disagree with the summary")
+                if offset >= 0 {
+                    let name = line.slice(offset + row_prefix.len, name_end)
+                    if outcomes.contains(name) {
+                        return Err("duplicate test result '{name}'")
+                    }
+                    outcomes[name] = success
+                    first_row = index
+                    partial_log = line.slice(0, offset)
+                    if success {
+                        passed += 1
+                    } else {
+                        unsuccessful += 1
+                    }
+                    if passed > passed_count or unsuccessful > failed_count {
+                        return Err("test outcome counts disagree with the summary")
+                    }
                 }
             }
         }
@@ -192,14 +244,24 @@ pub fn test_outcomes(reply: Reply) -> Result<{str: bool}, str> {
     if passed != passed_count or unsuccessful != failed_count {
         return Err("test summary counts do not match the reported blocks")
     }
-    return Ok(outcomes)
+    return Ok(TestRun { outcomes: outcomes, logs: leading_logs(lines, first_row, partial_log) })
 }
 
 test "test result parsing ignores earlier program output" {
     let stdout = "test \"printed by the program\" ... ok (0.00 ms)\n" + "test \"valid\" ... ok (0.00 ms)\n" + "test \"invalid\" ... FAILED (0.00 ms)\n\n" + "error[E3020]: Integer division by zero.\n" + "test result: FAILED. 1 passed; 1 failed (jit compile 1.00 ms, total 1.00 ms)\n"
     let report = Reply { exit_code: 1, stdout: stdout, stderr: "" }
-    let outcomes = test_outcomes(report) ?? {:}
-    assert outcomes.len == 2
-    assert outcomes.get("valid") == Some(true)
-    assert outcomes.get("invalid") == Some(false)
+    let run = test_outcomes(report, ["valid", "invalid"]) ?? TestRun { outcomes: {:}, logs: "" }
+    assert run.outcomes.len == 2
+    assert run.outcomes.get("valid") == Some(true)
+    assert run.outcomes.get("invalid") == Some(false)
+    assert run.logs == "test \"printed by the program\" ... ok (0.00 ms)"
+}
+
+test "test result parsing preserves an unterminated log line" {
+    let stdout = "earlier line\ntest \"printed by the program\"test \"sample::real\" ... ok (0.00 ms)\ntest result: ok. 1 passed; 0 failed (jit compile 0.00 ms, total 0.00 ms)\n"
+    let report = Reply { exit_code: 0, stdout: stdout, stderr: "" }
+    let run = test_outcomes(report, ["real"]) ?? TestRun { outcomes: {:}, logs: "" }
+    assert run.outcomes.len == 1
+    assert run.outcomes.get("sample::real") == Some(true)
+    assert run.logs == "earlier line\ntest \"printed by the program\""
 }

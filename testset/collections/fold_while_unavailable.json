@@ -1,0 +1,8 @@
+{
+  "compile": {
+    "status": "failure",
+    "file": "fold_while_unavailable.avo",
+    "error_code": "E4008"
+  },
+  "tests": []
+}

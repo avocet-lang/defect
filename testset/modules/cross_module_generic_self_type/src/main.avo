@@ -1,0 +1,19 @@
+use dispatch
+use shipment
+
+struct Request {
+    parcel: shipment.Parcel
+}
+
+fn deliver(parcel: shipment.Parcel) -> i64 {
+    let request = Request { parcel: parcel }
+    return match dispatch.accept<Request>(request) {
+        Ok(value) => shipment.weight(value.parcel)
+        Err(code) => code
+    }
+}
+
+test "specialization resolves its own enum through two external records" {
+    assert deliver(shipment.Parcel { kind: dispatch.Kind.Weighted(23) }) == 23
+    assert deliver(shipment.Parcel { kind: dispatch.Kind.Empty }) == 0
+}

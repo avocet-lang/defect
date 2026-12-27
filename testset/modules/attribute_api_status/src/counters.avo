@@ -1,0 +1,9 @@
+@inline
+pub fn increment(value: i64) -> i64 {
+    return value + 1
+}
+
+@deprecated(since: "0.1.0", replacement: "increment")
+pub fn legacy_increment(value: i64) -> i64 {
+    return increment(value)
+}

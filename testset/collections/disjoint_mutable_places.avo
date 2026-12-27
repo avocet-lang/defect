@@ -1,0 +1,25 @@
+struct Reading {
+    low: i64
+    high: i64
+}
+
+fn exchange(left: mut i64, right: mut i64) {
+    let before = left
+    left = right
+    right = before
+}
+
+fn exchange_at(readings: mut [Reading], i: i64, j: i64) {
+    exchange(readings[i].low, readings[j].high)
+}
+
+test "distinct fields can be passed with equal dynamic indices" {
+    let mut readings = [Reading { low: 3, high: 9 }, Reading { low: 11, high: 17 }]
+    let snapshot = readings
+    exchange_at(readings, 0, 0)
+
+    assert readings[0].low == 9
+    assert readings[0].high == 3
+    assert readings[1] == snapshot[1]
+    assert snapshot[0] == Reading { low: 3, high: 9 }
+}

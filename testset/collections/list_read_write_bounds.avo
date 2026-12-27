@@ -1,0 +1,26 @@
+fn read_at(values: [i64], index: i64) -> i64 {
+    return values[index]
+}
+
+fn replace_at(values: [i64], index: i64) -> [i64] {
+    let mut result = values
+    result[index] = 99
+    return result
+}
+
+test "valid boundary indices can be read and replaced" {
+    let values = [7, 8]
+    assert read_at(values, 0) == 7
+    assert read_at(values, 1) == 8
+    assert replace_at(values, 0) == [99, 8]
+    assert replace_at(values, 1) == [7, 99]
+    assert values == [7, 8]
+}
+
+test "reading with a negative index traps" {
+    assert read_at([7, 8], -1) == 7
+}
+
+test "writing at the list length traps" {
+    assert replace_at([7, 8], 2) == [7, 8]
+}

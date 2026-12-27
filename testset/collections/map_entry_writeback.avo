@@ -1,0 +1,29 @@
+struct Counter {
+    count: i64
+    revision: i64
+}
+
+fn replace(counters: mut {str: Counter}) -> i64 {
+    counters["west"] = Counter { count: 40, revision: 3 }
+    return 2
+}
+
+fn remove(counters: mut {str: Counter}) -> i64 {
+    let _ = counters.remove("west")
+    return 2
+}
+
+test "compound update preserves the other field changed by the right side" {
+    let mut counters = {"west": Counter { count: 5, revision: 1 }}
+    let snapshot = counters
+    counters["west"].count += replace(counters)
+
+    assert counters["west"] == Counter { count: 7, revision: 3 }
+    assert snapshot["west"] == Counter { count: 5, revision: 1 }
+}
+
+test "removing the key during the update traps at writeback" {
+    let mut counters = {"west": Counter { count: 5, revision: 1 }}
+    counters["west"].count += remove(counters)
+    assert counters.contains("west")
+}

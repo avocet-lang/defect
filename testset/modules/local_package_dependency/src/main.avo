@@ -1,0 +1,6 @@
+use metric_kit.units
+
+test "the exported module resolves from a local dependency offline" {
+    assert units.millimeters(3) == 3000
+    assert units.millimeters(0) == 0
+}

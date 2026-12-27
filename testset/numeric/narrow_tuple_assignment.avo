@@ -1,0 +1,16 @@
+fn increase(value: u8, amount: u8) -> (u8, str) {
+    let mut entry = (value, "ticket")
+    entry.0 += amount
+    return entry
+}
+
+test "narrow tuple arithmetic keeps its result type and neighbor" {
+    let entry = increase(240, 15)
+    assert entry.0 == 255
+    assert entry.1 == "ticket"
+}
+
+test "narrow tuple arithmetic traps on overflow" {
+    let entry = increase(250, 6)
+    assert entry.0 == 0
+}

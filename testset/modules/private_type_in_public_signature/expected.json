@@ -1,0 +1,8 @@
+{
+  "compile": {
+    "status": "failure",
+    "file": "src/storage.avo",
+    "error_code": "E4028"
+  },
+  "tests": []
+}

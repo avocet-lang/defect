@@ -1,0 +1,4 @@
+[package]
+name = "extern-struct-unavailable"
+edition = "2026"
+exports = ["handles"]

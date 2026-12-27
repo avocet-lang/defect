@@ -1,0 +1,4 @@
+[package]
+name = "cross-module-generic-self-type"
+version = "0.1.0"
+edition = "2026"

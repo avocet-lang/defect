@@ -1,0 +1,27 @@
+fn bounded(value: f64, low: f64, high: f64) -> f64 {
+    return value.clamp(low, high)
+}
+
+test "min and max preserve the appropriate sign of zero" {
+    let positive = 0.0
+    let negative = -0.0
+    assert 1.0 / positive.min(negative) < 0.0
+    assert 1.0 / negative.min(positive) < 0.0
+    assert 1.0 / positive.max(negative) > 0.0
+    assert 1.0 / negative.max(positive) > 0.0
+}
+
+test "clamp preserves NaN after validating its bounds" {
+    let nan = (-1.0).sqrt()
+    let capped = bounded(nan, 0.0, 10.0)
+    assert capped != capped
+}
+
+test "clamp with reversed bounds traps" {
+    assert bounded(3.0, 5.0, 2.0) == 3.0
+}
+
+test "clamp with a NaN bound traps" {
+    let nan = (-1.0).sqrt()
+    assert bounded(3.0, 0.0, nan) == 3.0
+}

@@ -1,0 +1,24 @@
+test "map traversal retains its initial entries while the source changes" {
+    let mut counts = {"north": 4, "south": 6, "west": 8}
+    let mut visited: {str: i64} = {:}
+    let mut iterations = 0
+
+    for (key, count) in counts {
+        visited[key] = count
+        iterations += 1
+        let _ = counts.remove(key)
+        counts["after"] = 9
+    }
+
+    assert iterations == 3
+    assert visited == {"north": 4, "south": 6, "west": 8}
+    assert counts == {"after": 9}
+}
+
+test "a descending range excludes its end" {
+    let mut items: [i64] = []
+    for value in 5.. -1 by -2 {
+        items.push(value)
+    }
+    assert items == [5, 3, 1]
+}
