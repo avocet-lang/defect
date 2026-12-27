@@ -1,0 +1,12 @@
+fn ratio(numerator: i64, denominator: i64) -> f64 {
+    return f64(numerator) / f64(denominator)
+}
+
+pub fn main() {
+    println(ratio(3, 2))
+}
+
+test "conversion before division preserves the fraction" {
+    assert ratio(3, 2) == 1.5
+    assert ratio(-3, 2) == -1.5
+}

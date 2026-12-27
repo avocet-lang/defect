@@ -1,0 +1,21 @@
+fn append_total(values: mut [i64]) {
+    let total = values.sum()
+    values.push(total)
+}
+
+pub fn main() {
+    let mut values = [2, 3]
+    append_total(values)
+    println(values.len)
+}
+
+test "mutating a list preserves its earlier copy" {
+    let mut values = [2, 3]
+    let snapshot = values
+
+    append_total(values)
+
+    assert values == [2, 3, 5]
+    assert snapshot == [2, 3]
+    assert snapshot.get(2) == none
+}

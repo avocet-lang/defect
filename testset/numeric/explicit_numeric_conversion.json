@@ -1,0 +1,10 @@
+{
+  "compile": { "status": "success" },
+  "tests": [
+    {
+      "file": "explicit_numeric_conversion.avo",
+      "name": "conversion before division preserves the fraction",
+      "status": "success"
+    }
+  ]
+}

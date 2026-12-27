@@ -1,0 +1,8 @@
+{
+  "compile": {
+    "status": "failure",
+    "file": "invalid_string_escape.avo",
+    "error_code": "E1005"
+  },
+  "tests": []
+}

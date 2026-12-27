@@ -1,0 +1,7 @@
+fn count_as_float(count: i64) -> f64 {
+    return count
+}
+
+pub fn main() {
+    println(count_as_float(3))
+}

@@ -1,0 +1,205 @@
+use std.fs
+use std.path
+use std.process
+use std.time
+use json_fields as json
+
+pub struct Session {
+    compiler: str
+    pub cwd: str
+    scratch: str
+}
+
+pub struct Reply {
+    pub exit_code: i64
+    pub stdout: str
+    pub stderr: str
+}
+
+pub struct Diagnostic {
+    pub code: str
+    pub primary_files: [str]
+}
+
+pub fn open(compiler: str, cwd: str) -> Result<Session, str> {
+    let timestamp = time.unix_ms()
+    let temp = fs.temp_dir()
+    let base = if path.is_absolute(temp) {
+        path.normalize(temp)
+    } else {
+        path.join(cwd, temp)
+    }
+    for attempt in 0.. 100 {
+        let scratch = path.join(base, "avocet-defect-{timestamp}-{attempt}")
+        let lock = scratch + ".lock"
+        match fs.write_new(lock, "") {
+            Ok(_) => {
+                if not fs.exists(scratch) {
+                    match fs.create_dir(scratch) {
+                        Ok(_) => return Ok(Session { compiler: compiler, cwd: cwd, scratch: scratch })
+                        Err(error) => {
+                            let _ = fs.remove_file(lock)
+                            return Err(error)
+                        }
+                    }
+                }
+                let _ = fs.remove_file(lock)
+            }
+            Err(error) => {
+                if not error.starts_with("AlreadyExists:") {
+                    return Err(error)
+                }
+            }
+        }
+    }
+    return Err("could not reserve a fresh temporary directory")
+}
+
+pub fn artifact_path(session: Session, index: i64) -> str {
+    return path.join(session.scratch, "case-{index}.obj")
+}
+
+pub fn close(session: Session) -> Result<(), str> {
+    let removed = fs.remove_dir_all(session.scratch)
+    let unlocked = fs.remove_file(session.scratch + ".lock")
+    removed?
+    return unlocked
+}
+
+fn output_text(scratch: str, bytes: [u8]) -> Result<str, str> {
+    if bytes.len == 0 {
+        return Ok("")
+    }
+    let capture = path.join(scratch, "capture")
+    fs.write_bytes(capture, bytes)?
+    return fs.read_text(capture)
+}
+
+pub async fn run(session: Session, args: [str]) -> Result<Reply, str> {
+    let output = await process.run(session.compiler, args, none, 120000, 4194304)?
+    if output.signal != 0 {
+        return Err("compiler was terminated by signal {output.signal}")
+    }
+    return Ok(Reply { exit_code: output.exit_code, stdout: output_text(session.scratch, output.stdout)?, stderr: output_text(session.scratch, output.stderr)? })
+}
+
+pub fn details(reply: Reply) -> str {
+    if reply.stderr.trim() != "" {
+        return reply.stderr.trim()
+    }
+    return reply.stdout.trim()
+}
+
+pub fn errors(reply: Reply) -> Result<[Diagnostic], str> {
+    let raw = if reply.stdout.trim() == "" {
+        reply.stderr
+    } else {
+        reply.stdout
+    }
+    let report = json.object(raw).map_err(|e| "invalid compiler diagnostic report: {e}")?
+    if json.text_field(report, "schema_version")? != "1.0" {
+        return Err("unsupported compiler diagnostic schema")
+    }
+    let status = json.text_field(report, "status")?
+    let mut errors: [Diagnostic] = []
+    for item in json.array(json.field(report, "diagnostics")?)? {
+        let diagnostic = json.object(item)?
+        if json.text_field(diagnostic, "severity")? == "error" {
+            let mut primary: [str] = []
+            for raw_span in json.array(json.field(diagnostic, "spans")?)? {
+                let span = json.object(raw_span)?
+                if json.text_field(span, "role")? == "primary" {
+                    primary.push(json.text_field(span, "file")?)
+                }
+            }
+            errors.push(Diagnostic { code: json.text_field(diagnostic, "code")?, primary_files: primary })
+        }
+    }
+    let consistent = reply.exit_code == 0 and status == "ok" and errors.len == 0 or reply.exit_code == 1 and status == "error" and errors.len > 0
+    if not consistent {
+        return Err("diagnostic status '{status}' disagrees with compiler exit code {reply.exit_code}")
+    }
+    return Ok(errors)
+}
+
+fn test_count(summary: str, separator: str) -> Result<i64, str> {
+    let end = summary.find(separator) ?? return Err("missing count in test summary")
+    let value = summary.slice(0, end).parse_int() ?? return Err("invalid count in test summary")
+    if value < 0 {
+        return Err("negative count in test summary")
+    }
+    return Ok(value)
+}
+
+pub fn test_outcomes(reply: Reply) -> Result<{str: bool}, str> {
+    let lines = reply.stdout.trim_end().lines()
+    let summary = lines.get(lines.len - 1) ?? ""
+    let ok = "test result: ok. "
+    let failed = "test result: FAILED. "
+    let prefix = if summary.starts_with(ok) {
+        ok
+    } else if summary.starts_with(failed) {
+        failed
+    } else {
+        ""
+    }
+    if prefix == "" {
+        return Err("missing Avocet test summary (exit {reply.exit_code})")
+    }
+    let counts = summary.slice(prefix.len, summary.len)
+    let between_counts = " passed; "
+    let passed_count = test_count(counts, between_counts)?
+    let failed_start = (counts.find(between_counts) ?? 0) + between_counts.len
+    let failed_count = test_count(counts.slice(failed_start, counts.len), " failed (")?
+    if passed_count > lines.len or failed_count > lines.len {
+        return Err("invalid Avocet test summary counts")
+    }
+    if failed_count == 0 and (reply.exit_code != 0 or prefix != ok) or failed_count != 0 and (reply.exit_code != 1 or prefix != failed) {
+        return Err("test summary disagrees with compiler exit code {reply.exit_code}")
+    }
+    // Test code can print to stdout before the report. Only take the final
+    // outcome rows counted by Avocet's summary.
+    let mut outcomes: {str: bool} = {:}
+    let mut passed = 0
+    let mut unsuccessful = 0
+    let row_prefix = "test \""
+    let separator = "\" ... "
+    for index in lines.len - 2.. -1 by -1 {
+        if outcomes.len == passed_count + failed_count {
+            return Ok(outcomes)
+        }
+        let line = lines[index]
+        if line.starts_with(row_prefix) and line.ends_with(" ms)") {
+            let suffix = line.split(separator).last() ?? ""
+            let success = suffix.starts_with("ok (")
+            if success or suffix.starts_with("FAILED (") {
+                let name = line.slice(row_prefix.len, line.len - suffix.len - separator.len)
+                if outcomes.contains(name) {
+                    return Err("duplicate test result '{name}'")
+                }
+                outcomes[name] = success
+                if success {
+                    passed += 1
+                } else {
+                    unsuccessful += 1
+                }
+                if passed > passed_count or unsuccessful > failed_count {
+                    return Err("test outcome counts disagree with the summary")
+                }
+            }
+        }
+    }
+    if passed != passed_count or unsuccessful != failed_count {
+        return Err("test summary counts do not match the reported blocks")
+    }
+    return Ok(outcomes)
+}
+
+test "test result parsing ignores earlier program output" {
+    let stdout = "test \"printed by the program\" ... ok (0.00 ms)\n" + "test \"valid\" ... ok (0.00 ms)\n" + "test \"invalid\" ... FAILED (0.00 ms)\n\n" + "error[E3020]: Integer division by zero.\n" + "test result: FAILED. 1 passed; 1 failed (jit compile 1.00 ms, total 1.00 ms)\n"
+    let report = Reply { exit_code: 1, stdout: stdout, stderr: "" }
+    let outcomes = test_outcomes(report) ?? {:}
+    assert outcomes.len == 2
+    assert outcomes.get("valid") == Some(true)
+    assert outcomes.get("invalid") == Some(false)
+}

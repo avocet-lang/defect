@@ -1,0 +1,16 @@
+{
+  "compile": { "status": "success" },
+  "tests": [
+    {
+      "file": "integer_division_by_zero.avo",
+      "name": "division with a zero divisor traps at runtime",
+      "status": "failure",
+      "error_code": "E3020"
+    },
+    {
+      "file": "integer_division_by_zero.avo",
+      "name": "division with a positive divisor returns the quotient",
+      "status": "success"
+    }
+  ]
+}

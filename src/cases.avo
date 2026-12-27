@@ -1,0 +1,294 @@
+use json_fields as json
+use std.fs
+use std.path
+
+pub struct Case {
+    pub target: str
+    pub expectation: str
+    pub project: bool
+}
+
+pub struct CompileExpectation {
+    pub success: bool
+    pub file: str
+    pub error_code: str
+}
+
+pub struct TestExpectation {
+    pub name: str
+    pub file: str
+    pub success: bool
+    pub error_code: str
+}
+
+pub struct Expectation {
+    pub compile: CompileExpectation
+    pub tests: [TestExpectation]
+}
+
+pub fn absolute(base: str, file: str) -> str {
+    let portable = file.replace("\\", "/")
+    if portable.starts_with("//?/UNC/") {
+        return path.normalize("//" + portable.slice(8, portable.len))
+    }
+    if portable.starts_with("//?/") {
+        return path.normalize(portable.slice(4, portable.len))
+    }
+    if path.is_absolute(portable) {
+        return path.normalize(portable)
+    }
+    return path.normalize(path.join(base, portable))
+}
+
+fn walk(dir: str, cases: mut [Case], depth: i64) -> Result<(), str> {
+    if depth > 64 {
+        return Err("case directory nesting exceeds 64 levels at {dir}")
+    }
+    if fs.is_file(path.join(dir, "Avocet.toml")) {
+        cases.push(Case { target: dir, expectation: path.join(dir, "expected.json"), project: true })
+        return Ok(())
+    }
+    for name in fs.list_dir(dir)? {
+        let child = path.join(dir, name)
+        if fs.is_dir(child) {
+            if name != ".git" and name != ".avocet" and name != "target" {
+                walk(child, cases, depth + 1)?
+            }
+        } else if name.ends_with(".avo") and fs.is_file(child) {
+            cases.push(Case { target: child, expectation: path.with_extension(child, "json"), project: false })
+        }
+    }
+    return Ok(())
+}
+
+pub fn discover(root: str) -> Result<[Case], str> {
+    let mut cases: [Case] = []
+    walk(root, cases, 0)?
+    return Ok(cases)
+}
+
+fn status(fields: {str: str}) -> Result<bool, str> {
+    return match json.text_field(fields, "status")? {
+        "success" => Ok(true)
+        "failure" => Ok(false)
+        other => Err("unknown expectation status '{other}'")
+    }
+}
+
+fn error_code(fields: {str: str}) -> Result<str, str> {
+    let code = json.text_field(fields, "error_code")?
+    let chars = code.chars()
+    if chars.len != 5 or chars[0] != "E" {
+        return Err("invalid error code '{code}'")
+    }
+    for i in 1.. 5 {
+        if not "0123456789".contains(chars[i]) {
+            return Err("invalid error code '{code}'")
+        }
+    }
+    return Ok(code)
+}
+
+fn source_file(fields: {str: str}, dir: str) -> Result<str, str> {
+    let file = json.text_field(fields, "file")?
+    if file == "" or file.contains("\\") or path.is_absolute(file) {
+        return Err("expected a relative file path with '/' separators, got '{file}'")
+    }
+    let full = absolute(dir, file)
+    if not fs.is_file(full) {
+        return Err("expected source file does not exist: {full}")
+    }
+    return Ok(full)
+}
+
+pub fn read_expectation(case: Case) -> Result<Expectation, str> {
+    let dir = path.parent(case.expectation) ?? return Err("expectation has no parent directory")
+    let root = json.object(fs.read_text(case.expectation)?)?
+    let compile = json.object(json.field(root, "compile")?)?
+    let compile_ok = status(compile)?
+    let entries = json.array(json.field(root, "tests")?)?
+    let mut build = CompileExpectation { success: true, file: "", error_code: "" }
+    if not compile_ok {
+        build = CompileExpectation { success: false, file: source_file(compile, dir)?, error_code: error_code(compile)? }
+        if entries.len != 0 {
+            return Err("expected compile failure requires an empty tests array")
+        }
+    }
+    let compile_fields = if compile_ok {
+        1
+    } else {
+        3
+    }
+    if root.len != 2 or compile.len != compile_fields {
+        return Err("unexpected member in the expectation or compile object")
+    }
+
+    let mut tests: [TestExpectation] = []
+    let mut seen: {str: bool} = {:}
+    for item in entries {
+        let entry = json.object(item)?
+        let success = status(entry)?
+        let fields = if success {
+            3
+        } else {
+            4
+        }
+        if entry.len != fields {
+            return Err("unexpected member or missing field in test expectation")
+        }
+        let name = json.text_field(entry, "name")?
+        if name == "" or name.contains("\r") or name.contains("\n") {
+            return Err("expected a nonempty single-line test name")
+        }
+        let file = source_file(entry, dir)?
+        let key = "{file}\n{name}"
+        if seen.contains(key) {
+            return Err("duplicate test expectation '{name}' in {file}")
+        }
+        seen[key] = true
+        let code = if success {
+            ""
+        } else {
+            error_code(entry)?
+        }
+        tests.push(TestExpectation { name: name, file: file, success: success, error_code: code })
+    }
+    return Ok(Expectation { compile: build, tests: tests })
+}
+
+fn uncomment(line: str) -> str {
+    let mut quoted = false
+    let mut escaped = false
+    let mut offset = 0
+    for ch in line.chars() {
+        if escaped {
+            escaped = false
+        } else if quoted and ch == "\\" {
+            escaped = true
+        } else if ch == "\"" {
+            quoted = not quoted
+        } else if ch == "#" and not quoted {
+            return line.slice(0, offset)
+        }
+        offset += ch.len
+    }
+    return line
+}
+
+fn package_info(package_dir: str) -> Result<(str, str), str> {
+    let manifest = path.join(package_dir, "Avocet.toml")
+    let mut in_package = false
+    let mut name = ""
+    let mut entry = ""
+    for raw in fs.read_lines(manifest)? {
+        let line = uncomment(raw).trim()
+        if line.starts_with("[") {
+            in_package = line == "[package]"
+        } else if in_package and line.contains("=") {
+            let equals = line.find("=") ?? 0
+            let key = line.slice(0, equals).trim()
+            let value = line.slice(equals + 1, line.len).trim()
+            if key == "name" {
+                name = json.string(value)?
+            } else if key == "entry" {
+                entry = json.string(value)?
+            }
+        }
+    }
+    if name == "" {
+        return Err("no package name in {manifest}")
+    }
+    if entry == "" {
+        entry = if fs.is_file(path.join(package_dir, "src/main.avo")) {
+            "src/main.avo"
+        } else {
+            "src/lib.avo"
+        }
+    }
+    return Ok((name, absolute(package_dir, entry)))
+}
+
+fn package_module(module: str, entry_file: str, file: str) -> Result<str, str> {
+    if file == entry_file {
+        return Ok(module)
+    }
+    let entry_dir = path.parent(entry_file) ?? return Err("package entry has no parent directory")
+    let prefix = entry_dir + "/"
+    if not file.starts_with(prefix) or not file.ends_with(".avo") {
+        return Err("test file {file} is outside the module directory {entry_dir}")
+    }
+    let submodule = file.slice(prefix.len, file.len - 4).replace("/", ".")
+    return Ok("{module}.{submodule}")
+}
+
+fn workspace_members(root: str) -> Result<[str], str> {
+    let mut in_workspace = false
+    let mut members = ""
+    for raw in fs.read_lines(path.join(root, "Avocet.toml"))? {
+        let line = uncomment(raw).trim()
+        if members != "" and not members.ends_with("]") {
+            members = members + " " + line
+        } else if line.starts_with("[") {
+            in_workspace = line == "[workspace]"
+        } else if in_workspace {
+            let equals = line.find("=") ?? line.len
+            if line.slice(0, equals).trim() == "members" {
+                members = line.slice(equals + 1, line.len).trim()
+            }
+        }
+    }
+    if members == "" {
+        return Ok([])
+    }
+    let inner = members.slice(1, members.len - 1).trim_end()
+    let clean = if inner.ends_with(",") {
+        inner.slice(0, inner.len - 1)
+    } else {
+        inner
+    }
+    let mut paths: [str] = []
+    for item in json.array("[{clean}]")? {
+        paths.push(absolute(root, json.string(item)?))
+    }
+    return Ok(paths)
+}
+
+pub fn workspace_build_package(root: str) -> Result<str, str> {
+    let members = workspace_members(root)?
+    let first = members.get(0) ?? return Err("workspace has no package to build")
+    let (name, _) = package_info(first)?
+    return Ok(name)
+}
+
+pub fn test_label(case: Case, expected: TestExpectation, reported: {str: bool}) -> Result<str, str> {
+    if not case.project {
+        if expected.file != case.target {
+            return Err("standalone test '{expected.name}' must be in {case.target}")
+        }
+        let module = path.stem(case.target) ?? "main"
+        let qualified = "{module}::{expected.name}"
+        if not reported.contains(expected.name) and reported.contains(qualified) {
+            return Ok(qualified)
+        }
+        return Ok(expected.name)
+    }
+    let missing = "no package manifest for {expected.file}"
+    let mut dir = path.parent(expected.file) ?? return Err(missing)
+    while dir == case.target or dir.starts_with(case.target + "/") {
+        if fs.is_file(path.join(dir, "Avocet.toml")) {
+            let (package, entry_file) = package_info(dir)?
+            let module = package_module(package.replace("-", "_"), entry_file, expected.file)?
+            let qualified = "{module}::{expected.name}"
+            // Avocet omits the module prefix when its project JIT has only
+            // one module. That module must be the project's package entry.
+            if not reported.contains(qualified) and reported.contains(expected.name) and expected.file == entry_file {
+                if dir == case.target or workspace_members(case.target)?.contains(dir) {
+                    return Ok(expected.name)
+                }
+            }
+            return Ok(qualified)
+        }
+        dir = path.parent(dir) ?? return Err(missing)
+    }
+    return Err(missing)
+}

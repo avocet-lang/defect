@@ -1,0 +1,14 @@
+use rates
+
+fn quote(weight: i64, surcharge: i64?) -> i64 {
+    return rates.base_fee(weight) + (surcharge ?? 0)
+}
+
+pub fn main() {
+    println(quote(4, none))
+}
+
+test "quote uses the local rates module and defaults the surcharge" {
+    assert quote(4, none) == 11
+    assert quote(4, 3) == 14
+}

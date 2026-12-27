@@ -1,0 +1,22 @@
+struct Stock {
+    quantity: i64
+    invariant quantity >= 0
+}
+
+fn quantity_for(initial: i64) -> i64 {
+    let stock = Stock { quantity: initial }
+    return stock.quantity
+}
+
+pub fn main() {
+    println(quantity_for(5))
+}
+
+test "constructing stock with a negative quantity traps" {
+    assert quantity_for(-1) == -1
+}
+
+test "stock accepts zero and positive quantities" {
+    assert quantity_for(0) == 0
+    assert quantity_for(5) == 5
+}

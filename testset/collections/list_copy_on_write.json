@@ -1,0 +1,10 @@
+{
+  "compile": { "status": "success" },
+  "tests": [
+    {
+      "file": "list_copy_on_write.avo",
+      "name": "mutating a list preserves its earlier copy",
+      "status": "success"
+    }
+  ]
+}

@@ -1,0 +1,8 @@
+{
+  "compile": {
+    "status": "failure",
+    "file": "src/main.avo",
+    "error_code": "E4011"
+  },
+  "tests": []
+}

@@ -1,0 +1,12 @@
+fn handling_fee() -> i64 {
+    return 3
+}
+
+pub fn base_fee(weight: i64) -> i64 {
+    return handling_fee() + weight * 2
+}
+
+test "base fee includes the handling charge" {
+    assert base_fee(0) == 3
+    assert base_fee(1) == 5
+}

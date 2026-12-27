@@ -1,0 +1,167 @@
+use std.json
+
+pub fn string(text: str) -> Result<str, str> {
+    return json.decode<str>(text).map_err(|e| e.msg)
+}
+
+fn whitespace(chars: [str], start: i64) -> i64 {
+    let mut i = start
+    while i < chars.len {
+        let ch = chars[i]
+        if ch != " " and ch != "\t" and ch != "\r" and ch != "\n" {
+            return i
+        }
+        i += 1
+    }
+    return i
+}
+
+fn quoted_end(chars: [str], start: i64) -> Result<i64, str> {
+    let mut i = start + 1
+    while i < chars.len {
+        if chars[i] == "\"" {
+            return Ok(i + 1)
+        }
+        if chars[i] == "\\" {
+            i += 1
+        }
+        i += 1
+    }
+    return Err("unterminated JSON string")
+}
+
+// The standard codec decodes scalars. Keep object members and array elements as
+// JSON text so callers can read arrays of records and fields that may be absent.
+fn value_end(chars: [str], start: i64, depth: i64) -> Result<i64, str> {
+    if depth > 64 {
+        return Err("JSON nesting exceeds 64 levels")
+    }
+    if start >= chars.len {
+        return Err("missing JSON value")
+    }
+    let first = chars[start]
+    if first == "\"" {
+        let end = quoted_end(chars, start)?
+        let _ = string(chars.slice(start, end).join(""))?
+        return Ok(end)
+    }
+    if first == "{{" or first == "[" {
+        let closing = if first == "{{" {
+            "}}"
+        } else {
+            "]"
+        }
+        let mut i = whitespace(chars, start + 1)
+        if chars.get(i) == Some(closing) {
+            return Ok(i + 1)
+        }
+        while i < chars.len {
+            if first == "{{" {
+                i = member_value_start(chars, i)?
+            }
+            i = whitespace(chars, value_end(chars, i, depth + 1)?)
+            let delimiter = chars.get(i) ?? ""
+            if delimiter == closing {
+                return Ok(i + 1)
+            }
+            if delimiter != "," {
+                return Err("expected a comma or closing delimiter")
+            }
+            i = whitespace(chars, i + 1)
+        }
+        return Err("unterminated JSON container")
+    }
+    let mut end = start
+    while end < chars.len and not ",]}} \t\r\n".contains(chars[end]) {
+        end += 1
+    }
+    let token = chars.slice(start, end).join("")
+    if token != "true" and token != "false" and token != "null" {
+        let _ = json.decode<f64>(token).map_err(|e| e.msg)?
+    }
+    return Ok(end)
+}
+
+fn member_value_start(chars: [str], start: i64) -> Result<i64, str> {
+    if chars.get(start) != Some("\"") {
+        return Err("expected a JSON member name")
+    }
+    let end = quoted_end(chars, start)?
+    let _ = string(chars.slice(start, end).join(""))?
+    let colon = whitespace(chars, end)
+    if chars.get(colon) != Some(":") {
+        return Err("expected a colon after the JSON member name")
+    }
+    return Ok(whitespace(chars, colon + 1))
+}
+
+fn container(text: str, opening: str) -> Result<[str], str> {
+    let chars = text.trim().chars()
+    if chars.get(0) != Some(opening) {
+        return Err("expected JSON starting with {opening}")
+    }
+    if value_end(chars, 0, 0)? != chars.len {
+        return Err("unexpected text after JSON value")
+    }
+    return Ok(chars)
+}
+
+pub fn object(text: str) -> Result<{str: str}, str> {
+    let chars = container(text, "{{")?
+    let mut fields: {str: str} = {:}
+    let mut i = whitespace(chars, 1)
+    while i < chars.len - 1 {
+        let key_end = quoted_end(chars, i)?
+        let key = string(chars.slice(i, key_end).join(""))?
+        if fields.contains(key) {
+            return Err("duplicate JSON member '{key}'")
+        }
+        let start = member_value_start(chars, i)?
+        let end = value_end(chars, start, 1)?
+        fields[key] = chars.slice(start, end).join("")
+        i = whitespace(chars, whitespace(chars, end) + 1)
+    }
+    return Ok(fields)
+}
+
+pub fn array(text: str) -> Result<[str], str> {
+    let chars = container(text, "[")?
+    let mut items: [str] = []
+    let mut i = whitespace(chars, 1)
+    while i < chars.len - 1 {
+        let end = value_end(chars, i, 1)?
+        items.push(chars.slice(i, end).join(""))
+        i = whitespace(chars, whitespace(chars, end) + 1)
+    }
+    return Ok(items)
+}
+
+pub fn field(fields: {str: str}, name: str) -> Result<str, str> {
+    let value = fields.get(name) ?? return Err("missing JSON member '{name}'")
+    return Ok(value)
+}
+
+pub fn text_field(fields: {str: str}, name: str) -> Result<str, str> {
+    return string(field(fields, name)?)
+}
+
+test "JSON fields preserve nested arrays and escaped Unicode strings" {
+    let fields = object("{{\"items\":[{{\"name\":\"한글\\\" ],}}\" }},true,1]}}") ?? {:}
+    let items = array(fields.get("items") ?? "") ?? []
+    assert items.len == 3
+    let item = object(items[0]) ?? {:}
+    assert text_field(item, "name") == Ok("한글\" ],}}")
+    assert items[1] == "true"
+    assert items[2] == "1"
+}
+
+test "JSON fields reject duplicate members and trailing delimiters" {
+    assert match object("{{\"key\":1,\"key\":2}}") {
+        Err(_) => true
+        Ok(_) => false
+    }
+    assert match array("[1,]") {
+        Err(_) => true
+        Ok(_) => false
+    }
+}

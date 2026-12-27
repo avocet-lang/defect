@@ -1,0 +1,16 @@
+fn portions(servings: i64, guests: i64) -> i64 {
+    return servings / guests
+}
+
+pub fn main() {
+    println(portions(12, 3))
+}
+
+test "division with a zero divisor traps at runtime" {
+    let result = portions(12, 0)
+    assert result == 4
+}
+
+test "division with a positive divisor returns the quotient" {
+    assert portions(12, 3) == 4
+}

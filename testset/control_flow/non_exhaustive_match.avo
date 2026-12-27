@@ -1,0 +1,14 @@
+enum Delivery {
+    Pickup
+    Courier(i64)
+}
+
+fn delivery_fee(delivery: Delivery) -> i64 {
+    return match delivery {
+        Delivery.Pickup => 0
+    }
+}
+
+pub fn main() {
+    println(delivery_fee(Delivery.Pickup))
+}

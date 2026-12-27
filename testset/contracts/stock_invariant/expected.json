@@ -1,0 +1,16 @@
+{
+  "compile": { "status": "success" },
+  "tests": [
+    {
+      "file": "src/main.avo",
+      "name": "constructing stock with a negative quantity traps",
+      "status": "failure",
+      "error_code": "E3014"
+    },
+    {
+      "file": "src/main.avo",
+      "name": "stock accepts zero and positive quantities",
+      "status": "success"
+    }
+  ]
+}

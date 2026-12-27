@@ -1,0 +1,5 @@
+use rates
+
+pub fn main() {
+    println(rates.handling_fee())
+}

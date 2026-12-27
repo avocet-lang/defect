@@ -1,0 +1,15 @@
+{
+  "compile": { "status": "success" },
+  "tests": [
+    {
+      "file": "src/main.avo",
+      "name": "quote uses the local rates module and defaults the surcharge",
+      "status": "success"
+    },
+    {
+      "file": "src/rates.avo",
+      "name": "base fee includes the handling charge",
+      "status": "success"
+    }
+  ]
+}
