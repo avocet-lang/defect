@@ -13,7 +13,7 @@
 2. **경계를 노린다.** 타입의 최솟값·최댓값, 빈 컬렉션, 0, NaN, 폭이 좁은 타입, 중첩 깊이를 바꾼다.
 3. **경로를 바꿔 비교한다.** 같은 의미를 다른 문법, 타입, 백엔드(JIT, Debug, Release)로 표현하고 결과를 비교한다.
 4. **거부해야 할 프로그램도 넣는다.** 잘못된 코드를 통과시키는 것도 결함이다.
-5. **결함과 제한을 구분한다.** 명세가 정하지 않았거나 제한으로 적은 동작은 결함으로 세지 않는다.
+5. **결함과 제한을 구분한다.** 명세가 정하지 않았거나 제한으로 적은 동작은 결함으로 세지 않는다. 명세가 약속했지만 구현하지 않은 기능은 결함이다.
 6. **원인 단위로 센다.** 증상이 여럿이라도 원인이 같으면 결함 하나로 기록한다.
 
 ## 심각도
@@ -149,9 +149,9 @@
 | ID | 점검 항목 | 방법 | 상태 |
 | --- | --- | --- | --- |
 | GEN-1 | 특수화 | 폭이 좁은 타입, 실수, 튜플, 함수 값 | 통과 |
-| GEN-2 | 트레이트 구현 검사 | 누락, 초과, 중복, 시그니처 불일치 | 통과 |
+| GEN-2 | 트레이트 구현 검사 | 누락, 초과, 중복, 시그니처 불일치 | 확인: 누락·초과·타입 불일치는 통과. `mut` 불일치와 블록을 나눈 중복은 IMP-1 |
 | GEN-3 | 재귀 제네릭 | 다형 재귀로 특수화가 끝나지 않는 함수 | 확인: [polymorphic_recursion](hotfix/2026-12-28-polymorphic-recursion.md) |
-| GEN-4 | 함수 값과 배타 규칙 | 간접 호출의 `mut` 인자 | 보류: `E4017`로 거부 |
+| GEN-4 | 함수 값과 배타 규칙 | 간접 호출의 `mut` 인자 | 확인: IMP-4 |
 | GEN-5 | 클로저 캡처 | 스냅샷, 중첩 캡처, 반환된 클로저 | 통과 |
 | GEN-6 | 연관 함수 | `self` 없는 함수를 타입 이름으로 호출 | 확인: [associated_function_call](hotfix/2026-12-28-associated-function-call.md) |
 
@@ -162,7 +162,7 @@
 | STD-1 | 문자열 | 유니코드, 빈 구분자, 범위 밖 `slice` | 통과 |
 | STD-2 | `Duration` 산술 | 생성, 더하기, 빼기, 곱하기, `abs`의 오버플로 | 확인: [duration_arithmetic_overflow](hotfix/2026-12-28-duration-arithmetic-overflow.md), [duration_unit_overflow](hotfix/2026-12-28-duration-unit-overflow.md) |
 | STD-3 | `Duration` 출력 | `println(d)`와 `"{d}"` | 확인: [duration_direct_output](hotfix/2026-12-28-duration-direct-output.md) |
-| STD-4 | JSON | 중복·누락 필드, 범위 밖 숫자, 서로게이트 | 통과 |
+| STD-4 | JSON | 중복·누락 필드, 범위 밖 숫자, 서로게이트 | 통과. 튜플의 좁은 정수는 IMP-8 |
 | STD-5 | `Pool`과 `Id` | 세대, 다른 풀의 ID, 복사본 | 통과 |
 | STD-6 | 경로·URL·MIME | 빈 경로, 상위 참조, 기본 포트 | 통과 |
 | STD-7 | 파일 | 오류 접두사, `write_new`, `rename_new` | 통과(쓰기, 읽기, `write_new`). `rename_new`는 미검사 |
@@ -174,7 +174,7 @@
 | ASY-1 | `await` 규칙 | 누락, 함수 밖 사용 | 통과 |
 | ASY-2 | 태스크 스코프 | 형제 취소, 오류 전파, `defer` | 확인: [async_block_return_type](hotfix/2026-12-28-async-block-return-type.md) |
 | ASY-3 | 중단점을 넘는 값 | `await` 앞뒤에서 좁은 타입, 실수, 맵 사용 | 통과 |
-| ASY-4 | `std.par` | 빈 리스트, 좁은 타입의 오버플로, 길이 불일치 | 통과. 커널 안의 시프트는 `E4017` |
+| ASY-4 | `std.par` | 빈 리스트, 좁은 타입의 오버플로, 길이 불일치 | 통과. 커널 안의 함수 호출은 IMP-10 |
 
 ## 14. 모듈과 선언 (MOD)
 
@@ -196,6 +196,36 @@
 | BAK-5 | `check`와 `build`의 일치 | `check`를 통과한 프로그램이 빌드에서 실패 | 확인: CST-2, CON-4, TYP-2 |
 
 `avocet run --offline`은 JIT 테스트와 네이티브 오브젝트 생성만 판정한다. 다른 백엔드에서만 나타나는 차이는 hotfix 문서에 명령과 결과를 남긴다.
+
+## 16. 명세 대비 구현 누락 (IMP)
+
+앞의 분야가 동작의 오류를 찾는다면, 이 분야는 명세의 문장과 표를 차례로 따라가며 약속한 기능이 있는지 확인한다. 명세에 있는 기능이 `E4017` 같은 미지원 진단으로 거부되는 경우도 결함으로 센다.
+
+| ID | 점검 항목 | 방법 | 상태 |
+| --- | --- | --- | --- |
+| IMP-1 | 트레이트 구현 | 제네릭 트레이트, 내장 타입 구현, 이름이 겹치는 메서드, `mut` 불일치 | 확인: [trait_impl_mut_mismatch](hotfix/2026-12-28-trait-impl-mut-mismatch.md), [generic_trait_impl](hotfix/2026-12-28-generic-trait-impl.md), [builtin_type_trait_impl](hotfix/2026-12-28-builtin-type-trait-impl.md), [trait_method_name_overlap](hotfix/2026-12-28-trait-method-name-overlap.md), [duplicate_impl_method](hotfix/2026-12-28-duplicate-impl-method.md) |
+| IMP-2 | 타입 매개변수 제한 | 구조체·enum·`impl`에 적은 제한, `Display` 제한 | 확인: [type_parameter_bounds](hotfix/2026-12-28-type-parameter-bounds.md), [impl_type_parameter_bound](hotfix/2026-12-28-impl-type-parameter-bound.md), [display_generic_bound](hotfix/2026-12-28-display-generic-bound.md) |
+| IMP-3 | 명시적 타입 인자 | 함수 타입, 값 없는 variant, 잘못된 개수 | 확인: [type_argument_count](hotfix/2026-12-28-type-argument-count.md), [function_type_argument](hotfix/2026-12-28-function-type-argument.md), [unit_variant_type_argument](hotfix/2026-12-28-unit-variant-type-argument.md) |
+| IMP-4 | 함수 값 | `mut` 매개변수, 표준 함수, variant 생성자, 클로저 변수 | 확인: [closure_mut_parameter](hotfix/2026-12-28-closure-mut-parameter.md), [function_value_mut_parameter](hotfix/2026-12-28-function-value-mut-parameter.md), [std_function_value](hotfix/2026-12-28-std-function-value.md), [variant_constructor_adapter](hotfix/2026-12-28-variant-constructor-adapter.md) |
+| IMP-5 | `old(...)`의 위치 | 함수 본문과 `requires`에서 사용 | 확인: [old_outside_ensures](hotfix/2026-12-28-old-outside-ensures.md) |
+| IMP-6 | 리터럴·연산자·상수 | 명세의 예제, 복합 대입, `t.0.1`, 옵션 상수, `Ok(none)` 비교 | 확인: [u64_literal_conversion](hotfix/2026-12-28-u64-literal-conversion.md), [string_compound_assignment](hotfix/2026-12-28-string-compound-assignment.md), [nested_tuple_index](hotfix/2026-12-28-nested-tuple-index.md), [const_optional](hotfix/2026-12-28-const-optional.md), [ok_none_equality](hotfix/2026-12-28-ok-none-equality.md) |
+| IMP-7 | 값과 컬렉션 | `clone()`, `T?` 원소에 `T` 값 넣기 | 확인: [clone_method](hotfix/2026-12-28-clone-method.md), [optional_element_insertion](hotfix/2026-12-28-optional-element-insertion.md) |
+| IMP-8 | 표준 라이브러리 | 표에 적힌 함수의 존재, JSON이 지원하는 타입의 조합 | 확인: [json_tuple_integer_width](hotfix/2026-12-28-json-tuple-integer-width.md), [std_io_print](hotfix/2026-12-28-std-io-print.md) |
+| IMP-9 | 태스크 스코프 | `TaskScope` 매개변수, 핸들을 담는 함수 타입 | 확인: [scope_parameter_spawn](hotfix/2026-12-28-scope-parameter-spawn.md), [scope_handle_function_type](hotfix/2026-12-28-scope-handle-function-type.md) |
+| IMP-10 | `std.par` 커널 | 반복문이 있는 함수, 제네릭 함수 호출 | 확인: [kernel_function_body](hotfix/2026-12-28-kernel-function-body.md), [kernel_generic_function](hotfix/2026-12-28-kernel-generic-function.md) |
+| IMP-11 | 진입점 | `main`의 매개변수와 반환 타입 | 확인: [main_signature](hotfix/2026-12-28-main-signature.md) |
+| IMP-12 | 테스트 격리 | 컴파일되지 않는 테스트와 정상 테스트를 함께 실행 | 확인: [test_error_isolation](hotfix/2026-12-28-test-error-isolation.md) |
+
+다음은 이상 동작을 관찰했지만 결함으로 세지 않고 보류했다.
+
+| 관찰 | 보류한 이유 |
+| --- | --- |
+| 재귀 enum의 `==`를 `E4001`로 거부함 | 명세는 직접 재귀하는 비교 대상으로 레코드의 `T?` 필드만 든다 |
+| `t.shape`처럼 괄호 없이 쓴 `Tensor`의 접근자가 `check`를 통과한 뒤 실패함 | `t.shape()`는 동작하며, 명세가 필드인지 메서드인지 밝히지 않는다 |
+| 커널 안의 비트 연산·시프트·`clamp`, 계약식 안의 호출 | 0.1.7에서는 실패하지만 이후 소스에서 고쳐졌다 |
+| `{str: u32}`, `[()]`, 레코드 리스트의 JSON 변환 | 명세가 지원 범위 밖으로 적었거나 범위를 분명히 정하지 않았다 |
+| `const`에서 `if`, `min`, `abs`, 문자열 비교를 쓸 수 없음 | 명세가 상수 식의 범위를 정하지 않는다 |
+| 타입을 정할 수 없는 `let x = none`이 통과함 | 쓰이지 않는 바인딩을 오류로 볼지 명세가 정하지 않는다 |
 
 ## 제외
 
