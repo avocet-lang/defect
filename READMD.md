@@ -55,7 +55,7 @@ PASS 32 passed, 0 failed
 | [`modules/`](testset/modules/) | 프로젝트 내부 모듈 가져오기, 공개 범위, 제네릭 특수화 |
 | [`contracts/`](testset/contracts/) | 선행 조건과 레코드 불변식 |
 | [`types/`](testset/types/) | 중첩 제네릭과 옵션 깊이별 동등 비교 |
-| [`defects/`](testset/defects/) | 아직 고치지 않은 컴파일러 결함. 명세의 기대 결과를 적어 두었으므로 고치기 전까지 `FAIL`이 정상이다. 결함별 설명은 [`docs/hotfix/`](docs/hotfix/), 진단 범위는 [`docs/checklist.md`](docs/checklist.md)에 있다 |
+| [`defects/`](testset/defects/) | 결함 진단에서 찾은 컴파일러 결함의 재현 코드. 등록한 결함은 모두 고쳐졌으므로 `FAIL`은 회귀를 뜻한다. 수정 전의 컴파일러로 실행하면 `FAIL`이 나온다. 결함별 설명은 [`docs/hotfix/completed/`](docs/hotfix/completed/), 진단 범위는 [`docs/checklist.md`](docs/checklist.md)에 있다 |
 
 단일 `.avo` 파일은 같은 폴더에 기본 이름이 같은 `.json` 파일을 둔다. 프로젝트는 `Avocet.toml` 옆에 `expected.json`을 둔다. 프로젝트 내부의 `.avo` 파일들은 프로젝트 케이스에 함께 포함된다.
 
