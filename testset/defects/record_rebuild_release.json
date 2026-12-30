@@ -1,0 +1,12 @@
+{
+  "compile": {
+    "status": "success"
+  },
+  "tests": [
+    {
+      "file": "record_rebuild_release.avo",
+      "name": "rebuilding a record in a loop releases the old one",
+      "status": "success"
+    }
+  ]
+}

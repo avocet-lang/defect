@@ -1,0 +1,12 @@
+{
+  "compile": {
+    "status": "success"
+  },
+  "tests": [
+    {
+      "file": "process_run_input_literal.avo",
+      "name": "run writes an input literal to the child",
+      "status": "success"
+    }
+  ]
+}

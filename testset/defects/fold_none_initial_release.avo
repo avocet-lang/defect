@@ -1,0 +1,4 @@
+test "fold releases states that start from none" {
+    let result = [[1], [2]].fold(none, |last: [i64]?, item| Some(item))
+    assert result == Some([2])
+}

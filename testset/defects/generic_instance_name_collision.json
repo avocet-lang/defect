@@ -1,0 +1,12 @@
+{
+  "compile": {
+    "status": "success"
+  },
+  "tests": [
+    {
+      "file": "generic_instance_name_collision.avo",
+      "name": "a function named like a generic instance is separate",
+      "status": "success"
+    }
+  ]
+}

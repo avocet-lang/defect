@@ -1,0 +1,12 @@
+{
+  "compile": {
+    "status": "success"
+  },
+  "tests": [
+    {
+      "file": "if_branch_closure_result.avo",
+      "name": "an if branch passes its type to a closure",
+      "status": "success"
+    }
+  ]
+}

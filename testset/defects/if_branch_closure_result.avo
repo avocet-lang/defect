@@ -1,0 +1,13 @@
+fn rows(empty: bool) -> [[str]] {
+    let result: [[str]] = if empty {
+        []
+    } else {
+        [1, 2].map(|i| [])
+    }
+    return result
+}
+
+test "an if branch passes its type to a closure" {
+    assert rows(true) == []
+    assert rows(false) == [[], []]
+}

@@ -1,0 +1,15 @@
+test "pop keeps the other binding" {
+    let original = [1, 2]
+    let mut copy = original
+    copy.pop()
+    assert original == [1, 2]
+    assert copy == [1]
+}
+
+test "remove keeps the other binding" {
+    let original = [1, 2]
+    let mut copy = original
+    copy.remove(0)
+    assert original == [1, 2]
+    assert copy == [2]
+}

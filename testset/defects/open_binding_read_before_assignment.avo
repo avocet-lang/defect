@@ -1,0 +1,18 @@
+fn largest(values: [i64]) -> i64? {
+    let mut best = none
+    for value in values {
+        best = match best {
+            Some(current) => if value > current {
+                value
+            } else {
+                current
+            }
+            none => value
+        }
+    }
+    return best
+}
+
+test "the returned binding takes the return type" {
+    assert largest([3, 9, 2]) == Some(9)
+}

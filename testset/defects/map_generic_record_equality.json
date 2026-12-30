@@ -1,0 +1,12 @@
+{
+  "compile": {
+    "status": "success"
+  },
+  "tests": [
+    {
+      "file": "map_generic_record_equality.avo",
+      "name": "maps of generic records compare",
+      "status": "success"
+    }
+  ]
+}

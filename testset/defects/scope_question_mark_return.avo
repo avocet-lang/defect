@@ -1,0 +1,10 @@
+fn load() -> Result<i64, str> {
+    return Ok(1)
+}
+
+pub async fn main() {
+    let pair = await task.scope(|s| async {
+        let handle = s.spawn(|| load())
+        return ((await handle)?, 1)
+    })
+}

@@ -1,0 +1,17 @@
+{
+  "compile": {
+    "status": "success"
+  },
+  "tests": [
+    {
+      "file": "generic_function_closure.avo",
+      "name": "a generic function calls a closure",
+      "status": "success"
+    },
+    {
+      "file": "generic_function_closure.avo",
+      "name": "a generic function returns a closure",
+      "status": "success"
+    }
+  ]
+}

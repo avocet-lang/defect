@@ -1,0 +1,14 @@
+use std.url
+
+test "standard library records compare" {
+    let first = url.parse("http://example.com/a")
+    match first {
+        Ok(link) => {
+            let copy = link
+            assert copy == link
+        }
+        Err(_) => {
+            assert false
+        }
+    }
+}

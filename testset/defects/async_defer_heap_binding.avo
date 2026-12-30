@@ -1,0 +1,14 @@
+async fn finish(names: [str], log: mut [str]) {
+    defer {
+        for name in names {
+            log.push(name)
+        }
+    }
+    await task.sleep_ms(1)
+}
+
+test "a deferred loop binds strings after a suspension" {
+    let mut log: [str] = []
+    await finish(["a", "b"], log)
+    assert log == ["a", "b"]
+}

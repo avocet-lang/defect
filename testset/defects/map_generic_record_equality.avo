@@ -1,0 +1,9 @@
+struct Box<T> {
+    value: T
+}
+
+test "maps of generic records compare" {
+    let left = {"a": Box { value: 1 }}
+    let right = {"a": Box { value: 1 }}
+    assert left == right
+}

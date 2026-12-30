@@ -1,0 +1,15 @@
+fn answer() -> i64 {
+    return 42
+}
+
+fn same<T>(value: T) -> T {
+    return value
+}
+
+pub async fn main() {
+    let result = await task.scope(|s| async {
+        let handle = same(s.spawn(|| answer()))
+        return await handle
+    })
+    println(result)
+}

@@ -1,0 +1,12 @@
+{
+  "compile": {
+    "status": "success"
+  },
+  "tests": [
+    {
+      "file": "defer_return_release.avo",
+      "name": "a return in defer releases the pending value",
+      "status": "success"
+    }
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "compile": {
+    "status": "success"
+  },
+  "tests": [
+    {
+      "file": "list_pop_copy_on_write.avo",
+      "name": "pop keeps the other binding",
+      "status": "success"
+    },
+    {
+      "file": "list_pop_copy_on_write.avo",
+      "name": "remove keeps the other binding",
+      "status": "success"
+    }
+  ]
+}

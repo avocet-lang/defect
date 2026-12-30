@@ -1,0 +1,10 @@
+fn last_row() -> [i64]? {
+    return [[4], [5]].reversed().last()
+}
+
+test "a row outlives its reversed list" {
+    let row = last_row()
+    let other = [[7], [8], [9]]
+    assert row == Some([4])
+    assert other.len == 3
+}

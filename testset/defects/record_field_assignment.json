@@ -1,0 +1,12 @@
+{
+  "compile": {
+    "status": "success"
+  },
+  "tests": [
+    {
+      "file": "record_field_assignment.avo",
+      "name": "a field is assigned to a variable",
+      "status": "success"
+    }
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "compile": {
+    "status": "success"
+  },
+  "tests": [
+    {
+      "file": "std_record_equality.avo",
+      "name": "standard library records compare",
+      "status": "success"
+    }
+  ]
+}

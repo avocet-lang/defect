@@ -1,0 +1,11 @@
+test "min propagates NaN" {
+    let nan = 0.0 / 0.0
+    let result = [1.0, nan, 2.0].min() ?? 0.0
+    assert result != result
+}
+
+test "max propagates NaN" {
+    let nan = 0.0 / 0.0
+    let result = [1.0, nan, 2.0].max() ?? 0.0
+    assert result != result
+}

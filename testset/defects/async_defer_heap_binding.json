@@ -1,0 +1,12 @@
+{
+  "compile": {
+    "status": "success"
+  },
+  "tests": [
+    {
+      "file": "async_defer_heap_binding.avo",
+      "name": "a deferred loop binds strings after a suspension",
+      "status": "success"
+    }
+  ]
+}

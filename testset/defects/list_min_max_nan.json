@@ -1,0 +1,17 @@
+{
+  "compile": {
+    "status": "success"
+  },
+  "tests": [
+    {
+      "file": "list_min_max_nan.avo",
+      "name": "min propagates NaN",
+      "status": "success"
+    },
+    {
+      "file": "list_min_max_nan.avo",
+      "name": "max propagates NaN",
+      "status": "success"
+    }
+  ]
+}

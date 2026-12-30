@@ -1,0 +1,11 @@
+struct U {
+    name: str
+}
+
+fn apply<T, U>(value: T, f: fn(T) -> U) -> U {
+    return f(value)
+}
+
+test "a type parameter shares its name with a type argument" {
+    assert apply(U { name: "x" }, |u| u.name) == "x"
+}

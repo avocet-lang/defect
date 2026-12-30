@@ -1,0 +1,12 @@
+{
+  "compile": {
+    "status": "success"
+  },
+  "tests": [
+    {
+      "file": "forwarded_mut_argument_release.avo",
+      "name": "a forwarded mut argument keeps the assigned list",
+      "status": "success"
+    }
+  ]
+}

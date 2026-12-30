@@ -1,0 +1,14 @@
+struct State {
+    items: [i64]
+    tags: [i64]
+}
+
+test "rebuilding a record in a loop releases the old one" {
+    let tags = [9]
+    let mut state = State { items: [1], tags: tags }
+    state.items.push(2)
+    for i in 0..2 {
+        state = State { items: state.items, tags: tags }
+    }
+    assert state.items == [1, 2]
+}

@@ -1,0 +1,12 @@
+{
+  "compile": {
+    "status": "success"
+  },
+  "tests": [
+    {
+      "file": "type_parameter_name_collision.avo",
+      "name": "a type parameter shares its name with a type argument",
+      "status": "success"
+    }
+  ]
+}

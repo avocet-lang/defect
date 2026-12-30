@@ -1,0 +1,12 @@
+{
+  "compile": {
+    "status": "success"
+  },
+  "tests": [
+    {
+      "file": "type_parameter_used_in_body.avo",
+      "name": "explicit type arguments reach the body",
+      "status": "success"
+    }
+  ]
+}

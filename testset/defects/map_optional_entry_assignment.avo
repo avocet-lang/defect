@@ -1,0 +1,6 @@
+test "a map entry stores a narrow optional" {
+    let level: u8? = 7
+    let mut levels: {str: u8?} = {"a": none}
+    levels["b"] = level
+    assert levels["b"] == Some(7)
+}

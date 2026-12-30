@@ -1,0 +1,8 @@
+{
+  "compile": {
+    "status": "failure",
+    "file": "task_handle_generic_function.avo",
+    "error_code": "E2044"
+  },
+  "tests": []
+}

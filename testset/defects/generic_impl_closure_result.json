@@ -1,0 +1,12 @@
+{
+  "compile": {
+    "status": "success"
+  },
+  "tests": [
+    {
+      "file": "generic_impl_closure_result.avo",
+      "name": "a closure of a generic impl returns its type parameter",
+      "status": "success"
+    }
+  ]
+}

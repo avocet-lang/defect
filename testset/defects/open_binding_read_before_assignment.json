@@ -1,0 +1,12 @@
+{
+  "compile": {
+    "status": "success"
+  },
+  "tests": [
+    {
+      "file": "open_binding_read_before_assignment.avo",
+      "name": "the returned binding takes the return type",
+      "status": "success"
+    }
+  ]
+}

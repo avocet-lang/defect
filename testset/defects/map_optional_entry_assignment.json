@@ -1,0 +1,12 @@
+{
+  "compile": {
+    "status": "success"
+  },
+  "tests": [
+    {
+      "file": "map_optional_entry_assignment.avo",
+      "name": "a map entry stores a narrow optional",
+      "status": "success"
+    }
+  ]
+}

@@ -1,0 +1,15 @@
+struct Box<T> {
+    value: T
+}
+
+impl<T> Box<T> {
+    fn getter(self) -> fn() -> T {
+        let value = self.value
+        return || value
+    }
+}
+
+test "a closure of a generic impl returns its type parameter" {
+    let get = Box { value: 7 }.getter()
+    assert get() == 7
+}

@@ -1,0 +1,12 @@
+fn size<T>(value: T) -> i64 {
+    return 1
+}
+
+fn size__i64(value: i64) -> i64 {
+    return 100
+}
+
+test "a function named like a generic instance is separate" {
+    assert size(1) == 1
+    assert size__i64(1) == 100
+}

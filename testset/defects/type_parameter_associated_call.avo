@@ -1,0 +1,17 @@
+struct Point {
+    x: i64
+}
+
+impl Point {
+    fn origin() -> i64 {
+        return 0
+    }
+}
+
+fn start<P>(point: P) -> i64 {
+    return P.origin()
+}
+
+pub fn main() {
+    println(start(Point { x: 1 }))
+}

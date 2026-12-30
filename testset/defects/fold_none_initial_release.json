@@ -1,0 +1,12 @@
+{
+  "compile": {
+    "status": "success"
+  },
+  "tests": [
+    {
+      "file": "fold_none_initial_release.avo",
+      "name": "fold releases states that start from none",
+      "status": "success"
+    }
+  ]
+}

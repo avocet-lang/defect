@@ -1,0 +1,10 @@
+use std.process
+
+test "run writes an input literal to the child" {
+    let result = await process.run("cat", [], [104, 105], 5000, 100)
+    let size = match result {
+        Ok(output) => output.stdout.len
+        Err(_) => -1
+    }
+    assert size == 2
+}

@@ -1,0 +1,8 @@
+fn count<T>(extra: i64) -> i64 {
+    let items: [T] = []
+    return items.len + extra
+}
+
+test "explicit type arguments reach the body" {
+    assert count<str>(2) == 2
+}

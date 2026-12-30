@@ -1,0 +1,8 @@
+{
+  "compile": {
+    "status": "failure",
+    "file": "scope_question_mark_return.avo",
+    "error_code": "E4001"
+  },
+  "tests": []
+}

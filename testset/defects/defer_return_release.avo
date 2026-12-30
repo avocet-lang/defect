@@ -1,0 +1,14 @@
+fn replace(log: mut [i64]) -> [i64] {
+    defer {
+        log.push(1)
+        return [9]
+    }
+    return [7]
+}
+
+test "a return in defer releases the pending value" {
+    let mut log: [i64] = []
+    let result = replace(log)
+    assert log == [1]
+    assert result.len == 1
+}

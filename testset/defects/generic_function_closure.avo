@@ -1,0 +1,16 @@
+fn call_with<T>(value: T, step: i64) -> i64 {
+    let add = |x: i64| x + step
+    return add(2)
+}
+
+fn constant<T>(value: T) -> fn() -> T {
+    return || value
+}
+
+test "a generic function calls a closure" {
+    assert call_with("a", 1) == 3
+}
+
+test "a generic function returns a closure" {
+    assert constant("a")() == "a"
+}

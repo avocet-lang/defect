@@ -1,0 +1,8 @@
+struct Order {
+    id: i64
+    customer: Customer?
+}
+
+pub fn main() {
+    println("ready")
+}

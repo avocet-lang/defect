@@ -1,0 +1,10 @@
+struct User {
+    name: str
+}
+
+test "a field is assigned to a variable" {
+    let user = User { name: "kim" }
+    let mut name = "none"
+    name = user.name
+    assert name == "kim"
+}

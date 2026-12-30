@@ -1,0 +1,23 @@
+struct Source {
+    items: [i64]
+}
+
+struct Target {
+    items: [i64]
+}
+
+fn copy_items(target: mut [i64], source: Source) {
+    target = source.items
+}
+
+fn update(state: mut (i64, Target)) {
+    copy_items(state.1.items, Source { items: [7] })
+}
+
+test "a forwarded mut argument keeps the assigned list" {
+    let mut state = (1, Target { items: [1, 2] })
+    update(state)
+    let other = [5, 5, 5]
+    assert state.1.items == [7]
+    assert other.len == 3
+}
