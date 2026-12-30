@@ -209,7 +209,7 @@ async fn verify_tests(session: compiler.Session, case: cases.Case, tests: [cases
         } else {
             expected.file
         }
-        blocks.push(report.Block { name: expected.name, file: file, expected: wanted, actual: found, expected_error_code: expected.error_code, error_codes: codes, messages: messages, error: error })
+        blocks.push(report.Block { name: expected.name, file: file, source: cases.relative(session.cwd, expected.file), expected: wanted, actual: found, expected_error_code: expected.error_code, error_codes: codes, messages: messages, error: error })
     }
     for name in names {
         if not seen.contains(name) {
@@ -221,7 +221,7 @@ async fn verify_tests(session: compiler.Session, case: cases.Case, tests: [cases
                 mismatches.push(message)
             }
             let found = label(actual.get(name) ?? false)
-            blocks.push(report.Block { name: name, file: "", expected: "unlisted", actual: found, expected_error_code: "", error_codes: codes, messages: messages, error: error })
+            blocks.push(report.Block { name: name, file: "", source: cases.relative(session.cwd, case.target), expected: "unlisted", actual: found, expected_error_code: "", error_codes: codes, messages: messages, error: error })
         }
     }
     return Ok(TestReview { matched: matched, blocks: blocks, mismatches: mismatches })
@@ -252,6 +252,7 @@ async fn verify_suite(session: compiler.Session, root: str, fixtures: [cases.Cas
     }
     for index in 0.. fixtures.len {
         let case = fixtures[index]
+        let source = cases.relative(session.cwd, case.target)
         if cli.show_progress(options) {
             println(report.progress(root, case, index + 1, fixtures.len))
         }
@@ -260,11 +261,11 @@ async fn verify_suite(session: compiler.Session, root: str, fixtures: [cases.Cas
             Err(error) => report.Outcome { build: report.BuildStatus.Unavailable, matched_blocks: 0, rejection_code: "", compile_messages: [], tests: [], error: error }
         }
         if cli.show_progress(options) and options.verbose {
-            for line in report.verbose_lines(outcome, options.color) {
+            for line in report.verbose_lines(source, outcome, options.color) {
                 println(line)
             }
         }
-        rows.push(report.row(root, case, outcome))
+        rows.push(report.row(root, case, source, outcome))
     }
     return rows
 }
@@ -292,7 +293,7 @@ async fn run_suite(options: cli.Options) -> Result<i64, str> {
     return Ok(status)
 }
 
-pub async fn main() -> i64 {
+pub async fn main() -> i32 {
     let args = env.args()
     let options = match cli.parse(args.slice(1, args.len)) {
         Ok(parsed) => parsed
@@ -306,7 +307,7 @@ pub async fn main() -> i64 {
         return 0
     }
     match await run_suite(options) {
-        Ok(status) => return status
+        Ok(status) => return i32(status)
         Err(error) => {
             if options.json {
                 println(report.setup_error_json(error))
@@ -316,4 +317,6 @@ pub async fn main() -> i64 {
             return 2
         }
     }
+
+    return 0
 }

@@ -40,6 +40,31 @@ pub fn absolute(base: str, file: str) -> str {
     return path.normalize(path.join(base, portable))
 }
 
+pub fn relative(base: str, file: str) -> str {
+    let from = path.components(base)
+    let to = path.components(file)
+    let mut common = 0
+    while common < from.len and common < to.len and from[common] == to[common] {
+        common += 1
+    }
+    // Windows paths on different drives have no relative form.
+    if common == 0 and (base.slice(0, 1) != "/" or file.slice(0, 1) != "/") {
+        return file
+    }
+    let mut parts: [str] = []
+    for _ in common.. from.len {
+        parts.push("..")
+    }
+    for i in common.. to.len {
+        parts.push(to[i])
+    }
+    return if parts.len == 0 {
+        "."
+    } else {
+        parts.join("/")
+    }
+}
+
 fn walk(dir: str, cases: mut [Case], depth: i64) -> Result<(), str> {
     if depth > 64 {
         return Err("case directory nesting exceeds 64 levels at {dir}")
@@ -291,4 +316,12 @@ pub fn test_label(case: Case, expected: TestExpectation, reported: {str: bool}) 
         dir = path.parent(dir) ?? return Err(missing)
     }
     return Err(missing)
+}
+
+test "relative paths start at the base directory" {
+    assert relative("/work/defect", "/work/defect/testset/a.avo") == "testset/a.avo"
+    assert relative("/work/defect", "/work/defect-2/a.avo") == "../defect-2/a.avo"
+    assert relative("/work/defect", "/tmp/a.avo") == "../../tmp/a.avo"
+    assert relative("/work/defect", "/work/defect") == "."
+    assert relative("C:/work", "D:/suite/a.avo") == "D:/suite/a.avo"
 }
